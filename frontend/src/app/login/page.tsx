@@ -1,0 +1,52 @@
+"use client";
+
+import Link from "next/link";
+import { FormEvent, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@/lib/auth";
+
+export default function LoginPage() {
+  const login = useAuth((s) => s.login);
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    setError("");
+    setLoading(true);
+    try {
+      await login(email, password);
+      router.push("/dashboard");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Login failed");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-4">
+      <Link href="/" className="display mb-8 text-center text-3xl font-semibold text-[var(--brand-deep)]">
+        Wanderly
+      </Link>
+      <form onSubmit={onSubmit} className="panel animate-fade-up p-6 sm:p-8">
+        <h1 className="display text-3xl">Welcome back</h1>
+        <p className="muted mt-2 text-sm">Log in to continue planning.</p>
+        {error && <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">{error}</p>}
+        <label className="label mt-5">Email</label>
+        <input className="field" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        <label className="label mt-4">Password</label>
+        <input className="field" type="password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        <button className="btn btn-primary mt-6 w-full" disabled={loading}>
+          {loading ? "Signing in…" : "Log in"}
+        </button>
+        <p className="muted mt-4 text-center text-sm">
+          New here? <Link href="/register" className="font-semibold text-[var(--brand-deep)]">Create an account</Link>
+        </p>
+      </form>
+    </div>
+  );
+}

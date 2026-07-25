@@ -1,0 +1,60 @@
+"use client";
+
+import { FormEvent, useState } from "react";
+import { api } from "@/lib/api";
+import type { TripDetail } from "@/lib/types";
+
+export function NotesPanel({
+  trip,
+  token,
+  canEdit,
+  onChanged,
+}: {
+  trip: TripDetail;
+  token: string;
+  canEdit: boolean;
+  onChanged: () => void;
+}) {
+  const [title, setTitle] = useState("");
+  const [content, setContent] = useState("");
+
+  async function add(e: FormEvent) {
+    e.preventDefault();
+    await api(`/api/trips/${trip.id}/notes`, { method: "POST", body: JSON.stringify({ title, content }) }, token);
+    setTitle("");
+    setContent("");
+    onChanged();
+  }
+
+  async function remove(id: string) {
+    await api(`/api/trips/${trip.id}/notes/${id}`, { method: "DELETE" }, token);
+    onChanged();
+  }
+
+  return (
+    <div className="panel p-5">
+      <h2 className="display text-2xl">Notes & docs</h2>
+      <p className="muted mt-1 text-sm">Booking codes, links, reminders.</p>
+      {canEdit && (
+        <form onSubmit={add} className="mt-4 space-y-2">
+          <input className="field" required placeholder="Title" value={title} onChange={(e) => setTitle(e.target.value)} />
+          <textarea className="field min-h-24" placeholder="Content" value={content} onChange={(e) => setContent(e.target.value)} />
+          <button className="btn btn-primary" type="submit">Add note</button>
+        </form>
+      )}
+      <div className="mt-5 grid gap-3 sm:grid-cols-2">
+        {trip.notes.map((n) => (
+          <article key={n.id} className="rounded-2xl border border-[var(--line)] p-4">
+            <div className="flex items-start justify-between gap-2">
+              <h3 className="font-semibold">{n.title}</h3>
+              {canEdit && (
+                <button type="button" className="btn btn-danger px-2 py-1 text-xs" onClick={() => remove(n.id)}>×</button>
+              )}
+            </div>
+            <p className="mt-2 whitespace-pre-wrap text-sm">{n.content}</p>
+          </article>
+        ))}
+      </div>
+    </div>
+  );
+}
