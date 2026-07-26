@@ -1,7 +1,6 @@
 package com.tripplanner.controller;
 
 import com.tripplanner.dto.AuthDtos.*;
-import com.tripplanner.model.User;
 import com.tripplanner.security.AuthUtils;
 import com.tripplanner.service.AuthService;
 import jakarta.validation.Valid;
@@ -17,6 +16,11 @@ public class AuthController {
         this.authService = authService;
     }
 
+    @GetMapping("/config")
+    public AuthConfigResponse config() {
+        return authService.config();
+    }
+
     @PostMapping("/register")
     public AuthResponse register(@Valid @RequestBody RegisterRequest request) {
         return authService.register(request);
@@ -25,6 +29,11 @@ public class AuthController {
     @PostMapping("/login")
     public AuthResponse login(@Valid @RequestBody LoginRequest request) {
         return authService.login(request);
+    }
+
+    @PostMapping("/google")
+    public AuthResponse google(@Valid @RequestBody GoogleLoginRequest request) {
+        return authService.loginWithGoogle(request);
     }
 
     @GetMapping("/me")

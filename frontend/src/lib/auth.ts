@@ -12,6 +12,7 @@ type AuthState = {
   setHydrated: (v: boolean) => void;
   login: (email: string, password: string) => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
+  loginWithGoogle: (idToken: string) => Promise<void>;
   logout: () => void;
   setSession: (token: string, user: User) => void;
 };
@@ -36,6 +37,13 @@ export const useAuth = create<AuthState>()(
         const data = await api<{ token: string; user: User }>("/api/auth/register", {
           method: "POST",
           body: JSON.stringify({ name, email, password }),
+        });
+        set({ token: data.token, user: data.user });
+      },
+      loginWithGoogle: async (idToken) => {
+        const data = await api<{ token: string; user: User }>("/api/auth/google", {
+          method: "POST",
+          body: JSON.stringify({ idToken }),
         });
         set({ token: data.token, user: data.user });
       },
