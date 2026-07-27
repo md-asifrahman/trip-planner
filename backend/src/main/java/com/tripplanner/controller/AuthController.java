@@ -6,6 +6,8 @@ import com.tripplanner.service.AuthService;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Map;
+
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
@@ -39,5 +41,33 @@ public class AuthController {
     @GetMapping("/me")
     public UserResponse me() {
         return authService.me(AuthUtils.currentUser());
+    }
+
+    @PutMapping("/me")
+    public UserResponse updateProfile(@Valid @RequestBody UpdateProfileRequest request) {
+        return authService.updateProfile(AuthUtils.currentUser(), request);
+    }
+
+    /** Returns a fresh token because changing the password revokes all previously issued ones. */
+    @PutMapping("/me/password")
+    public AuthResponse changePassword(@Valid @RequestBody ChangePasswordRequest request) {
+        return authService.changePassword(AuthUtils.currentUser(), request);
+    }
+
+    @PostMapping("/me/google")
+    public UserResponse linkGoogle(@Valid @RequestBody LinkGoogleRequest request) {
+        return authService.linkGoogle(AuthUtils.currentUser(), request);
+    }
+
+    @DeleteMapping("/me/google")
+    public UserResponse unlinkGoogle(@Valid @RequestBody UnlinkGoogleRequest request) {
+        return authService.unlinkGoogle(AuthUtils.currentUser(), request);
+    }
+
+    /** Server-side sign-out: invalidates every access token issued for this account. */
+    @PostMapping("/logout-all")
+    public Map<String, String> logoutAll() {
+        authService.revokeAllSessions(AuthUtils.currentUser());
+        return Map.of("message", "All sessions signed out");
     }
 }

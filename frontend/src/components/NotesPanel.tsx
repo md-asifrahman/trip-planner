@@ -48,7 +48,7 @@ export function NotesPanel({
             <div className="flex items-start justify-between gap-2">
               <h3 className="font-semibold">{n.title}</h3>
               {canEdit && (
-                <button type="button" className="btn btn-danger px-2 py-1 text-xs" onClick={() => remove(n.id)}>×</button>
+                <button type="button" className="btn btn-danger btn-icon btn-sm" title="Delete note" aria-label="Delete note" onClick={() => remove(n.id)}>×</button>
               )}
             </div>
             <p className="mt-2 whitespace-pre-wrap text-sm">{n.content}</p>

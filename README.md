@@ -19,13 +19,18 @@ Full-stack collaborative trip planner: **Next.js** frontend + **Spring Boot** ba
 ## Auth security
 
 - BCrypt password hashing (strength 12)
-- Strong password policy (10+ chars, upper/lower/number/special)
-- Account lockout after 5 failed logins (15 minutes)
-- IP rate limiting on login/register/Google endpoints
-- Timing-safe failed login handling
-- Google ID tokens verified server-side with Google’s libraries
-- Security response headers (XSS, content-type, referrer policy)
-- JWT access tokens (8 hour expiry by default)
+- Strong password policy (10+ chars, upper/lower/number/special, breached-password blocklist)
+- Account lockout after 5 failed logins (15 minutes) plus per-client rate limiting
+- Timing-safe failed login handling and generic credential errors
+- JWT access tokens with issuer, audience, and type validation (8 hour expiry by default)
+- Server-side revocation: changing a password or signing out everywhere invalidates existing tokens
+- Google ID tokens verified server-side; Google accounts are never auto-linked to password accounts
+- Default-deny authorization, `ROLE_SUPER_ADMIN` for the control panel, ownership checks per trip
+- Nonce-based Content Security Policy, HSTS, clickjacking and referrer restrictions
+- Structured security audit log with a request correlation ID
+
+See **[SECURITY.md](SECURITY.md)** for the full design, the Google account-linking policy, required
+environment variables, and production deployment requirements.
 
 ## Requirements
 
@@ -33,6 +38,36 @@ Full-stack collaborative trip planner: **Next.js** frontend + **Spring Boot** ba
 - Maven 3.9+
 - Node.js 20+
 - PostgreSQL 14+
+
+## Environment (separate files per side)
+
+Each side owns its own gitignored env file, so the web build never loads server secrets:
+
+| File | Contents |
+| --- | --- |
+| `backend/.env` | Database credentials, `JWT_SECRET`, Cloudinary keys, security switches — server only |
+| `frontend/.env.local` | Only `NEXT_PUBLIC_*` values, which are compiled into the browser bundle |
+
+```bash
+cp backend/.env.example backend/.env && chmod 600 backend/.env
+cp frontend/.env.example frontend/.env.local
+```
+
+Then set at minimum, in `backend/.env`:
+
+```
+DATABASE_URL=jdbc:postgresql://localhost:5432/tripplanner
+DATABASE_USERNAME=postgres
+DATABASE_PASSWORD=
+# openssl rand -base64 48   — startup fails without a strong, unpublished value
+JWT_SECRET=
+CLIENT_ORIGIN=http://localhost:3000
+GOOGLE_CLIENT_ID=your-client-id.apps.googleusercontent.com
+```
+
+`frontend/.env.local` normally needs no edits for local development. Never put a secret in it:
+anything there is readable by every visitor. The Google client ID is served to the browser by the
+backend at runtime, so the frontend does not configure it. Restart the affected side after a change.
 
 ## Database (PostgreSQL)
 
@@ -85,13 +120,6 @@ npm run dev
 ```
 
 App: http://localhost:3000
-
-Frontend `.env.local`:
-
-```
-NEXT_PUBLIC_API_URL=http://localhost:8080
-NEXT_PUBLIC_WS_URL=http://localhost:8080/ws
-```
 
 ## Enable Google Sign-In
 

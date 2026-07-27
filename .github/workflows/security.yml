@@ -1,0 +1,104 @@
+name: Security
+
+on:
+  push:
+    branches: [main, security-hardening]
+  pull_request:
+  schedule:
+    # Weekly, so newly published advisories surface without a code change.
+    - cron: "0 3 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend tests and dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      # The security suite (token validation, authorization, rate limiting, Google linking)
+      # must pass before anything can merge.
+      - name: Run tests
+        working-directory: backend
+        run: mvn -B test
+
+      # Fails the build on any dependency with a known, published advisory.
+      - name: Dependency vulnerability scan
+        working-directory: backend
+        run: >
+          mvn -B org.owasp:dependency-check-maven:check
+          -DfailBuildOnCVSS=7
+          -DnvdApiKey=${{ secrets.NVD_API_KEY }}
+          -Dformats=HTML,JSON
+        continue-on-error: false
+
+      - name: Upload dependency-check report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-dependency-check
+          path: backend/target/dependency-check-report.*
+          if-no-files-found: ignore
+
+  frontend:
+    name: Frontend build and dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # `npm ci` refuses to proceed if the lockfile and manifest disagree, which keeps builds
+      # reproducible and prevents a tampered manifest from silently pulling new code.
+      - name: Install
+        working-directory: frontend
+        run: npm ci
+
+      - name: Lint
+        working-directory: frontend
+        run: npm run lint
+        continue-on-error: true
+
+      # Only public values are needed; the build must never require a backend secret.
+      - name: Build
+        working-directory: frontend
+        run: npm run build
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:8080
+          NEXT_PUBLIC_WS_URL: http://localhost:8080/ws
+
+      # Runtime dependencies must be clean; dev-only tooling advisories are reported but do not
+      # block, because they never reach a user's browser.
+      - name: Audit runtime dependencies
+        working-directory: frontend
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Audit all dependencies (report only)
+        working-directory: frontend
+        run: npm audit || true
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history, so a secret committed earlier is still detected.
+          fetch-depth: 0
+
+      - name: Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

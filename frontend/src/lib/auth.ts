@@ -13,19 +13,48 @@ type AuthState = {
   login: (email: string, password: string) => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
   loginWithGoogle: (idToken: string) => Promise<void>;
-  logout: () => void;
+  logout: () => Promise<void>;
   setSession: (token: string, user: User) => void;
+  refreshUser: () => Promise<User | null>;
+  updateProfile: (data: { name: string; avatarUrl?: string | null }) => Promise<User>;
+  changePassword: (data: { currentPassword?: string; newPassword: string }) => Promise<User>;
+  linkGoogle: (data: { idToken: string; currentPassword?: string }) => Promise<User>;
+  unlinkGoogle: (currentPassword: string) => Promise<User>;
 };
 
 export const useAuth = create<AuthState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       token: null,
       user: null,
       hydrated: false,
       setHydrated: (v) => set({ hydrated: v }),
       setSession: (token, user) => set({ token, user }),
-      logout: () => set({ token: null, user: null }),
+      logout: async () => {
+        const token = get().token;
+        // Clear locally first so the UI never appears signed in if the network call fails.
+        set({ token: null, user: null });
+        if (!token) return;
+        try {
+          // Stateless tokens can only be invalidated server-side, so signing out revokes every
+          // token issued for the account rather than leaving this one usable until it expires.
+          await api("/api/auth/logout-all", { method: "POST" }, token);
+        } catch {
+          /* best effort: local state is already cleared */
+        }
+      },
+      refreshUser: async () => {
+        const token = get().token;
+        if (!token) return null;
+        try {
+          const user = await api<User>("/api/auth/me", {}, token);
+          set({ user });
+          return user;
+        } catch {
+          set({ token: null, user: null });
+          return null;
+        }
+      },
       login: async (email, password) => {
         const data = await api<{ token: string; user: User }>("/api/auth/login", {
           method: "POST",
@@ -46,6 +75,60 @@ export const useAuth = create<AuthState>()(
           body: JSON.stringify({ idToken }),
         });
         set({ token: data.token, user: data.user });
+      },
+      updateProfile: async ({ name, avatarUrl }) => {
+        const token = get().token;
+        const user = await api<User>(
+          "/api/auth/me",
+          {
+            method: "PUT",
+            body: JSON.stringify({ name, avatarUrl: avatarUrl ?? null }),
+          },
+          token
+        );
+        set({ user });
+        return user;
+      },
+      changePassword: async ({ currentPassword, newPassword }) => {
+        const token = get().token;
+        // The server revokes all previously issued tokens and returns a replacement for this
+        // session, so the rotated token must replace the stored one.
+        const data = await api<{ token: string; user: User }>(
+          "/api/auth/me/password",
+          {
+            method: "PUT",
+            body: JSON.stringify({ currentPassword: currentPassword ?? null, newPassword }),
+          },
+          token
+        );
+        set({ token: data.token, user: data.user });
+        return data.user;
+      },
+      linkGoogle: async ({ idToken, currentPassword }) => {
+        const token = get().token;
+        const user = await api<User>(
+          "/api/auth/me/google",
+          {
+            method: "POST",
+            body: JSON.stringify({ idToken, currentPassword: currentPassword ?? null }),
+          },
+          token
+        );
+        set({ user });
+        return user;
+      },
+      unlinkGoogle: async (currentPassword) => {
+        const token = get().token;
+        const user = await api<User>(
+          "/api/auth/me/google",
+          {
+            method: "DELETE",
+            body: JSON.stringify({ currentPassword }),
+          },
+          token
+        );
+        set({ user });
+        return user;
       },
     }),
     {

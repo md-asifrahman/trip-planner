@@ -1,0 +1,24 @@
+---
+description: All UI must be fully responsive (mobile-first)
+alwaysApply: true
+---
+
+# Responsive UI (required)
+
+Every screen, modal, panel, table, and form in this project **must** work well on mobile, tablet, and desktop.
+
+## Rules
+
+- Design **mobile-first**; enhance for larger breakpoints.
+- Avoid fixed widths that break small screens; prefer `%`, `max-w-*`, `minmax`, flex/grid wrap.
+- Stack layouts on small screens (`flex-col` / single column); use multi-column only from `sm`/`md` up.
+- Modals: full-width on mobile with safe padding; constrain width on desktop (`max-w-*`).
+- Tables: wrap in `overflow-x-auto` or switch to stacked cards on small screens.
+- Touch targets: buttons/inputs large enough to tap (~44px).
+- No horizontal page scroll from layout overflow.
+- Maps and charts: fluid width; set an explicit height that still fits phones.
+- Test mentally at ~375px width whenever adding or changing UI.
+
+## When changing UI
+
+If a change is not responsive, fix it in the same change — do not leave it for later.

@@ -37,6 +37,11 @@ public class TripController {
         return tripService.updateTrip(tripId, AuthUtils.currentUser(), request);
     }
 
+    @PutMapping("/{tripId}/status")
+    public TripDetail updateStatus(@PathVariable String tripId, @RequestBody UpdateTripStatusRequest request) {
+        return tripService.updateTripStatus(tripId, AuthUtils.currentUser(), request);
+    }
+
     @DeleteMapping("/{tripId}")
     public Map<String, String> delete(@PathVariable String tripId) {
         tripService.deleteTrip(tripId, AuthUtils.currentUser());
@@ -106,10 +111,21 @@ public class TripController {
         return tripService.addExpense(tripId, AuthUtils.currentUser(), request);
     }
 
+    @PutMapping("/{tripId}/expenses/{expenseId}")
+    public ExpenseResponse updateExpense(@PathVariable String tripId, @PathVariable String expenseId,
+                                         @RequestBody UpdateExpenseRequest request) {
+        return tripService.updateExpense(tripId, expenseId, AuthUtils.currentUser(), request);
+    }
+
     @DeleteMapping("/{tripId}/expenses/{expenseId}")
     public Map<String, String> deleteExpense(@PathVariable String tripId, @PathVariable String expenseId) {
         tripService.deleteExpense(tripId, expenseId, AuthUtils.currentUser());
         return Map.of("message", "deleted");
+    }
+
+    @GetMapping("/{tripId}/settlement")
+    public SettlementResponse settlement(@PathVariable String tripId) {
+        return tripService.getSettlement(tripId, AuthUtils.currentUser());
     }
 
     @PostMapping("/{tripId}/packing")

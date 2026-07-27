@@ -31,11 +31,11 @@ export default function HomePage() {
           <div className="animate-fade-up mt-8 flex flex-wrap gap-3" style={{ animationDelay: "0.24s" }}>
             <Link
               href={hydrated && user ? "/dashboard" : "/register"}
-              className="btn btn-accent px-6 py-3 text-base"
+              className="btn btn-accent btn-lg"
             >
               {hydrated && user ? "Open my trips" : "Start planning free"}
             </Link>
-            <Link href="/login" className="btn border border-white/40 bg-white/10 px-6 py-3 text-base text-white backdrop-blur">
+            <Link href="/login" className="btn btn-on-dark btn-lg">
               Log in
             </Link>
           </div>

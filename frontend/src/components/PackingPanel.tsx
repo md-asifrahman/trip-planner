@@ -54,7 +54,7 @@ export function PackingPanel({
             <option value="electronics">Electronics</option>
             <option value="documents">Documents</option>
           </select>
-          <button className="btn btn-primary" type="submit">Add</button>
+          <button className="btn btn-primary btn-sm" type="submit">Add</button>
         </form>
       )}
       <ul className="space-y-2">
@@ -71,7 +71,7 @@ export function PackingPanel({
               <span className="muted ml-2 text-xs">{item.category} ×{item.quantity}</span>
             </div>
             {canEdit && (
-              <button type="button" className="btn btn-danger px-2 py-1 text-xs" onClick={() => remove(item.id)}>Remove</button>
+              <button type="button" className="btn btn-danger btn-sm" onClick={() => remove(item.id)}>Remove</button>
             )}
           </li>
         ))}

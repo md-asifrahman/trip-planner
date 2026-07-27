@@ -5,5 +5,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.List;
 
 public interface ExpenseRepository extends JpaRepository<Expense, String> {
-    List<Expense> findByTripIdOrderByDateDesc(String tripId);
+    List<Expense> findByTripIdOrderBySpentAtDesc(String tripId);
+    void deleteByPaidByMemberId(String paidByMemberId);
 }

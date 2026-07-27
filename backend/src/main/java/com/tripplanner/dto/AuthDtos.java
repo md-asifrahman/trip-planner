@@ -3,25 +3,66 @@ package com.tripplanner.dto;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import java.time.Instant;
 
 public class AuthDtos {
 
     public record RegisterRequest(
-            @NotBlank @Email String email,
+            @NotBlank @Email @Size(max = 254) String email,
             @NotBlank @Size(min = 2, max = 80) String name,
             @NotBlank @Size(min = 10, max = 128) String password
     ) {}
 
     public record LoginRequest(
-            @NotBlank @Email String email,
-            @NotBlank String password
+            @NotBlank @Email @Size(max = 254) String email,
+            @NotBlank @Size(max = 128) String password
     ) {}
 
-    public record GoogleLoginRequest(@NotBlank String idToken) {}
+    public record GoogleLoginRequest(@NotBlank @Size(max = 4096) String idToken) {}
 
     public record AuthConfigResponse(boolean googleEnabled, String googleClientId) {}
 
     public record AuthResponse(String token, UserResponse user) {}
 
-    public record UserResponse(String id, String email, String name, String avatarUrl, String authProvider) {}
+    /**
+     * Public projection of an account. Deliberately excludes the password hash, Google subject id,
+     * lockout counters and the session epoch.
+     */
+    public record UserResponse(
+            String id,
+            String email,
+            String name,
+            String avatarUrl,
+            String authProvider,
+            Instant createdAt,
+            boolean superAdmin,
+            boolean frozen,
+            boolean hasPassword,
+            boolean googleLinked
+    ) {}
+
+    public record UpdateProfileRequest(
+            @NotBlank @Size(min = 2, max = 80) String name,
+            @Size(max = 700_000) String avatarUrl
+    ) {}
+
+    /**
+     * {@code currentPassword} is required whenever the account already has one. It may be omitted
+     * only when a Google-only account is setting its first password.
+     */
+    public record ChangePasswordRequest(
+            @Size(max = 128) String currentPassword,
+            @NotBlank @Size(min = 10, max = 128) String newPassword
+    ) {}
+
+    /** Links a Google identity to the signed-in account. Re-authentication is required. */
+    public record LinkGoogleRequest(
+            @NotBlank @Size(max = 4096) String idToken,
+            @Size(max = 128) String currentPassword
+    ) {}
+
+    /** Unlinking is only possible when a password remains as a login method. */
+    public record UnlinkGoogleRequest(
+            @NotBlank @Size(max = 128) String currentPassword
+    ) {}
 }

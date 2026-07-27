@@ -34,6 +34,10 @@ public class Trip {
     private Double centerLat;
     private Double centerLng;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private TripStatus status = TripStatus.ACTIVE;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -80,6 +84,8 @@ public class Trip {
     public void setCenterLat(Double centerLat) { this.centerLat = centerLat; }
     public Double getCenterLng() { return centerLng; }
     public void setCenterLng(Double centerLng) { this.centerLng = centerLng; }
+    public TripStatus getStatus() { return status; }
+    public void setStatus(TripStatus status) { this.status = status; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
     public List<Day> getDays() { return days; }

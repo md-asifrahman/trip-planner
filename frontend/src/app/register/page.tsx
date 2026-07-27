@@ -87,6 +87,7 @@ export default function RegisterPage() {
           type="password"
           autoComplete="new-password"
           minLength={10}
+          maxLength={72}
           required
           value={password}
           onChange={(e) => setPassword(e.target.value)}
@@ -113,6 +114,7 @@ export default function RegisterPage() {
           type="password"
           autoComplete="new-password"
           minLength={10}
+          maxLength={72}
           required
           value={confirm}
           onChange={(e) => setConfirm(e.target.value)}

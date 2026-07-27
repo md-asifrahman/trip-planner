@@ -4,13 +4,24 @@
 .idea/
 .vscode/
 
+# Secrets — never commit a real env file, only the .env.example templates.
+# Backend and frontend keep separate files so server secrets are not loaded by the web build.
+.env
+.env.*
+!.env.example
+
 # Backend
 backend/target/
 backend/data/
 backend/.idea/
+backend/.env
+backend/.env.*
+!backend/.env.example
 
 # Frontend
 frontend/node_modules/
 frontend/.next/
 frontend/out/
-frontend/.env*.local
+frontend/.env
+frontend/.env.*
+!frontend/.env.example

@@ -1,7 +1,7 @@
 package com.tripplanner.model;
 
 import jakarta.persistence.*;
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "expenses")
@@ -24,14 +24,17 @@ public class Expense {
     @Column(nullable = false)
     private String currency = "USD";
 
+    /** food, lodging, transport, activities, shopping, advance, other */
     @Column(nullable = false)
     private String category = "other";
 
-    private LocalDate date = LocalDate.now();
+    @Column(nullable = false)
+    private LocalDateTime spentAt = LocalDateTime.now();
 
+    /** Who paid — can be a registered member or a guest counted on the trip. */
     @ManyToOne(fetch = FetchType.EAGER)
-    @JoinColumn(name = "paid_by_id")
-    private User paidBy;
+    @JoinColumn(name = "paid_by_member_id")
+    private TripMember paidByMember;
 
     public String getId() { return id; }
     public void setId(String id) { this.id = id; }
@@ -45,8 +48,8 @@ public class Expense {
     public void setCurrency(String currency) { this.currency = currency; }
     public String getCategory() { return category; }
     public void setCategory(String category) { this.category = category; }
-    public LocalDate getDate() { return date; }
-    public void setDate(LocalDate date) { this.date = date; }
-    public User getPaidBy() { return paidBy; }
-    public void setPaidBy(User paidBy) { this.paidBy = paidBy; }
+    public LocalDateTime getSpentAt() { return spentAt; }
+    public void setSpentAt(LocalDateTime spentAt) { this.spentAt = spentAt; }
+    public TripMember getPaidByMember() { return paidByMember; }
+    public void setPaidByMember(TripMember paidByMember) { this.paidByMember = paidByMember; }
 }

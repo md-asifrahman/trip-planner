@@ -13,6 +13,16 @@ export async function searchPlaces(query: string) {
   }));
 }
 
+export async function reverseGeocode(lat: number, lng: number) {
+  const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`;
+  const res = await fetch(url, {
+    headers: { Accept: "application/json" },
+  });
+  if (!res.ok) return null;
+  const data = await res.json();
+  return (data?.display_name as string | undefined) || null;
+}
+
 export async function fetchWeather(lat: number, lng: number) {
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&daily=weathercode,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=7`;
   const res = await fetch(url);
