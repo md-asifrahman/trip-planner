@@ -1,0 +1,10 @@
+# Keep local build output and secrets out of the build context. The image builds from source, so
+# a stale host-built target/ must never be copied in, and .env must never reach a layer.
+target/
+data/
+.env
+.env.*
+!.env.example
+.idea/
+*.log
+.DS_Store

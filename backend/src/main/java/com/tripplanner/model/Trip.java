@@ -43,6 +43,10 @@ public class Trip {
 
     private Instant updatedAt = Instant.now();
 
+    /** Opaque public preview token; null means sharing is off. */
+    @Column(unique = true)
+    private String shareToken;
+
     @OneToMany(mappedBy = "trip", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("position ASC")
     private List<Day> days = new ArrayList<>();
@@ -88,6 +92,8 @@ public class Trip {
     public void setStatus(TripStatus status) { this.status = status; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
+    public String getShareToken() { return shareToken; }
+    public void setShareToken(String shareToken) { this.shareToken = shareToken; }
     public List<Day> getDays() { return days; }
     public List<TripMember> getMembers() { return members; }
     public List<Expense> getExpenses() { return expenses; }

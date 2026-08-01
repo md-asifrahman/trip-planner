@@ -20,10 +20,11 @@ class AuthorizationSecurityTest extends SecurityTestSupport {
     @DisplayName("protected endpoints deny anonymous access by default")
     void defaultDeny() throws Exception {
         for (String path : new String[]{
-                "/api/auth/me", "/api/trips", "/api/settings/defaults",
+                "/api/auth/me", "/api/trips",
                 "/api/admin/users", "/api/admin/settings"}) {
             mvc.perform(get(path)).andExpect(status().isUnauthorized());
         }
+        mvc.perform(get("/api/settings/defaults")).andExpect(status().isOk());
     }
 
     @Test

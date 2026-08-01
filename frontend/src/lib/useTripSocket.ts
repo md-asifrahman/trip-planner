@@ -9,8 +9,13 @@ const WS_URL = process.env.NEXT_PUBLIC_WS_URL || "http://localhost:8080/ws";
 
 export function useTripSocket(tripId: string | undefined, onRefresh: () => void) {
   const cb = useRef(onRefresh);
-  cb.current = onRefresh;
   const token = useAuth((s) => s.token);
+
+  // Refs must not be written during render; keeping the latest callback in its own effect lets
+  // the socket effect below depend only on tripId/token and never reconnect on a new callback.
+  useEffect(() => {
+    cb.current = onRefresh;
+  }, [onRefresh]);
 
   useEffect(() => {
     // The broker now authenticates CONNECT and authorises each SUBSCRIBE against trip

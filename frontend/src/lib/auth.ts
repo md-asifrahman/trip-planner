@@ -2,7 +2,7 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { api } from "./api";
+import { api, setUnauthorizedHandler } from "./api";
 import type { User } from "./types";
 
 type AuthState = {
@@ -134,9 +134,24 @@ export const useAuth = create<AuthState>()(
     {
       name: "wanderly-auth",
       partialize: (s) => ({ token: s.token, user: s.user }),
-      onRehydrateStorage: () => (state) => {
+      onRehydrateStorage: () => (state, error) => {
+        if (error) {
+          console.warn("auth rehydration failed", error);
+        }
+        // Must not reference `useAuth` here — this runs while the store is still being
+        // created, which previously left hydrated=false and blanked the whole UI.
         state?.setHydrated(true);
       },
     }
   )
 );
+
+// A 401 from any endpoint means the token is expired or was revoked server-side (password change,
+// sign-out-everywhere, account deletion). Clearing here means every caller gets the same handling
+// without repeating it, and `RequireAuth` sends the user to the login page on the next render.
+setUnauthorizedHandler(() => {
+  const { token, user } = useAuth.getState();
+  if (token || user) {
+    useAuth.setState({ token: null, user: null });
+  }
+});

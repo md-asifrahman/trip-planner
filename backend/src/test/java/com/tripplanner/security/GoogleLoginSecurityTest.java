@@ -160,6 +160,9 @@ class GoogleLoginSecurityTest extends SecurityTestSupport {
     @DisplayName("unlinking the only login method is refused")
     void cannotUnlinkOnlyLoginMethod() throws Exception {
         User googleOnly = persistUser(uniqueEmail("onlygoogle"), null, false, false);
+        // Without this the mocked verifier reports Google sign-in as unconfigured, and the link
+        // attempt below fails with 400 before reaching the already-linked conflict check.
+        stubVerified(googleOnly.getGoogleId(), googleOnly.getEmail(), "Only Google");
 
         mvc.perform(post("/api/auth/me/google")
                         .header("Authorization", bearer(googleOnly))

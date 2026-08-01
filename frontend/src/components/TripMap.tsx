@@ -69,7 +69,7 @@ export function TripMap({ points }: { points: Point[] }) {
       </form>
 
       {results.length > 0 && (
-        <ul className="max-h-32 space-y-1 overflow-y-auto rounded-xl border border-[var(--line)] bg-[var(--bg)] p-2 text-sm">
+        <ul className="max-h-32 space-y-1 overflow-y-auto rounded-xl border border-[var(--line)] bg-[var(--bg-inset)] p-2 text-sm">
           {results.map((p) => (
             <li key={`${p.lat}-${p.lng}`}>
               <button

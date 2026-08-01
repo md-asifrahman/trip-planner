@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   DndContext,
   closestCenter,
@@ -53,13 +53,10 @@ const emptyForm = {
 };
 
 export function ItineraryPanel({ trip, token, canEdit, onChanged }: Props) {
-  const [selectedDay, setSelectedDay] = useState(trip.days[0]?.id || "");
-  useEffect(() => {
-    if (!trip.days.find((d) => d.id === selectedDay)) {
-      setSelectedDay(trip.days[0]?.id || "");
-    }
-  }, [trip.days, selectedDay]);
-  const day = trip.days.find((d) => d.id === selectedDay) || trip.days[0];
+  const [pickedDayId, setPickedDayId] = useState(trip.days[0]?.id || "");
+  // Derived during render rather than synced in an effect: when the picked day is deleted this
+  // falls back to the first day immediately, with no extra render pass.
+  const day = trip.days.find((d) => d.id === pickedDayId) || trip.days[0];
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showMapPicker, setShowMapPicker] = useState(false);
@@ -226,7 +223,7 @@ export function ItineraryPanel({ trip, token, canEdit, onChanged }: Props) {
             <button
               key={d.id}
               type="button"
-              onClick={() => setSelectedDay(d.id)}
+              onClick={() => setPickedDayId(d.id)}
               className={`w-full rounded-xl px-3 py-2 text-left text-sm ${
                 day?.id === d.id
                   ? "bg-[color-mix(in_srgb,var(--brand)_18%,transparent)] font-semibold"
@@ -463,7 +460,7 @@ function SortableActivity({
     <div
       ref={setNodeRef}
       style={style}
-      className="flex items-start gap-3 rounded-2xl border border-[var(--line)] bg-[var(--bg)] p-3"
+      className="flex items-start gap-3 rounded-2xl border border-[var(--line)] bg-[var(--bg-inset)] p-3"
     >
       {canEdit && (
         <button type="button" className="mt-1 cursor-grab px-1 muted" {...attributes} {...listeners}>

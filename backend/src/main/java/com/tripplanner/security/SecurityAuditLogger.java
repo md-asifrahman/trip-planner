@@ -42,6 +42,20 @@ public class SecurityAuditLogger {
         log.info("event=password.changed userId={} sessionsRevoked=true", sanitize(userId));
     }
 
+    /** {@code userId} is null when the address matched no account. */
+    public void passwordResetRequested(String userId, String outcome) {
+        log.info("event=password.reset.requested userId={} outcome={}",
+                userId == null ? "none" : sanitize(userId), sanitize(outcome));
+    }
+
+    public void passwordResetCompleted(String userId) {
+        log.warn("event=password.reset.completed userId={} sessionsRevoked=true", sanitize(userId));
+    }
+
+    public void passwordResetRejected(String reason) {
+        log.warn("event=password.reset.rejected reason={}", sanitize(reason));
+    }
+
     public void sessionsRevoked(String userId, String reason) {
         log.info("event=sessions.revoked userId={} reason={}", sanitize(userId), sanitize(reason));
     }

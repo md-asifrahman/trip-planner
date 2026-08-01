@@ -46,6 +46,7 @@ public class SuperAdminBootstrap implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
         ensureDefaultCurrency();
+        ensureGoogleLoginSetting();
         ensureSuperAdmin();
     }
 
@@ -56,6 +57,16 @@ public class SuperAdminBootstrap implements ApplicationRunner {
                     AdminService.FALLBACK_CURRENCY
             ));
             log.info("Seeded default currency {}", AdminService.FALLBACK_CURRENCY);
+        }
+    }
+
+    private void ensureGoogleLoginSetting() {
+        if (appSettingRepository.findById(AdminService.GOOGLE_LOGIN_ENABLED_KEY).isEmpty()) {
+            appSettingRepository.save(new AppSetting(
+                    AdminService.GOOGLE_LOGIN_ENABLED_KEY,
+                    String.valueOf(AdminService.FALLBACK_GOOGLE_LOGIN_ENABLED)
+            ));
+            log.info("Seeded Google login enabled={}", AdminService.FALLBACK_GOOGLE_LOGIN_ENABLED);
         }
     }
 

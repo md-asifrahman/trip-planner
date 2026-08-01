@@ -3,6 +3,7 @@
 import { FormEvent, useState } from "react";
 import { api } from "@/lib/api";
 import type { TripDetail } from "@/lib/types";
+import { ShareLinkPanel } from "@/components/ShareLinkPanel";
 
 export function MembersPanel({
   trip,
@@ -123,6 +124,8 @@ export function MembersPanel({
           </li>
         ))}
       </ul>
+
+      <ShareLinkPanel tripId={trip.id} token={token} canManage={isOwner} />
     </div>
   );
 }

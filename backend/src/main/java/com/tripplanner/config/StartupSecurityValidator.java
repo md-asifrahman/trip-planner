@@ -1,5 +1,6 @@
 package com.tripplanner.config;
 
+import com.tripplanner.service.mail.PasswordResetMailer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -42,6 +43,7 @@ public class StartupSecurityValidator implements ApplicationListener<Application
     private final String allowedOrigins;
     private final String databasePassword;
     private final String superAdminPassword;
+    private final PasswordResetMailer passwordResetMailer;
 
     public StartupSecurityValidator(
             SecurityProperties security,
@@ -49,13 +51,15 @@ public class StartupSecurityValidator implements ApplicationListener<Application
             @Value("${app.jwt.expiration-ms}") long jwtExpirationMs,
             @Value("${app.cors.allowed-origins}") String allowedOrigins,
             @Value("${spring.datasource.password:}") String databasePassword,
-            @Value("${app.super-admin.password:}") String superAdminPassword) {
+            @Value("${app.super-admin.password:}") String superAdminPassword,
+            PasswordResetMailer passwordResetMailer) {
         this.security = security;
         this.jwtSecret = jwtSecret;
         this.jwtExpirationMs = jwtExpirationMs;
         this.allowedOrigins = allowedOrigins;
         this.databasePassword = databasePassword;
         this.superAdminPassword = superAdminPassword;
+        this.passwordResetMailer = passwordResetMailer;
     }
 
     @Override
@@ -95,7 +99,16 @@ public class StartupSecurityValidator implements ApplicationListener<Application
                 warnings.add("SUPER_ADMIN_PASSWORD is still set; unset it after the account exists "
                         + "so the bootstrap credential does not live in the environment");
             }
+            if (!passwordResetMailer.isDeliveryConfigured()) {
+                failures.add("MAIL_HOST is not configured, so password reset links would be written "
+                        + "to the application log instead of emailed. Configure SMTP or disable "
+                        + "password reset.");
+            }
         } else {
+            if (!passwordResetMailer.isDeliveryConfigured()) {
+                warnings.add("MAIL_HOST is not set — password reset links are written to this log "
+                        + "instead of being emailed (development only)");
+            }
             warnings.add("app.security.production=false — HSTS is disabled and production assertions are skipped");
         }
 

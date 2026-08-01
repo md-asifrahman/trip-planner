@@ -12,6 +12,7 @@ import com.tripplanner.repository.TripMemberRepository;
 import com.tripplanner.repository.TripRepository;
 import com.tripplanner.repository.UserRepository;
 import com.tripplanner.security.PasswordPolicy;
+import com.tripplanner.security.GoogleTokenService;
 import com.tripplanner.security.SecurityAuditLogger;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -28,7 +29,10 @@ import java.util.Set;
 public class AdminService {
 
     public static final String DEFAULT_CURRENCY_KEY = "DEFAULT_CURRENCY";
+    public static final String GOOGLE_LOGIN_ENABLED_KEY = "GOOGLE_LOGIN_ENABLED";
     public static final String FALLBACK_CURRENCY = "USD";
+    /** When the setting has never been written, Google sign-in stays available if configured. */
+    public static final boolean FALLBACK_GOOGLE_LOGIN_ENABLED = true;
 
     private final UserRepository userRepository;
     private final AppSettingRepository appSettingRepository;
@@ -37,6 +41,7 @@ public class AdminService {
     private final ExpenseRepository expenseRepository;
     private final PasswordEncoder passwordEncoder;
     private final PasswordPolicy passwordPolicy;
+    private final GoogleTokenService googleTokenService;
     private final SecurityAuditLogger audit;
 
     public AdminService(
@@ -47,6 +52,7 @@ public class AdminService {
             ExpenseRepository expenseRepository,
             PasswordEncoder passwordEncoder,
             PasswordPolicy passwordPolicy,
+            GoogleTokenService googleTokenService,
             SecurityAuditLogger audit
     ) {
         this.userRepository = userRepository;
@@ -56,6 +62,7 @@ public class AdminService {
         this.expenseRepository = expenseRepository;
         this.passwordEncoder = passwordEncoder;
         this.passwordPolicy = passwordPolicy;
+        this.googleTokenService = googleTokenService;
         this.audit = audit;
     }
 
@@ -66,7 +73,11 @@ public class AdminService {
     }
 
     public AppSettingsResponse getSettings() {
-        return new AppSettingsResponse(getDefaultCurrency());
+        return new AppSettingsResponse(
+                getDefaultCurrency(),
+                isGoogleLoginEnabled(),
+                googleTokenService.isEnabled()
+        );
     }
 
     public String getDefaultCurrency() {
@@ -77,6 +88,17 @@ public class AdminService {
                 .orElse(FALLBACK_CURRENCY);
     }
 
+    /**
+     * Runtime switch controlled by the super admin. Independent of whether
+     * {@code GOOGLE_CLIENT_ID} is configured — both must be true for the button to appear.
+     */
+    public boolean isGoogleLoginEnabled() {
+        return appSettingRepository.findById(GOOGLE_LOGIN_ENABLED_KEY)
+                .map(AppSetting::getSettingValue)
+                .map(v -> v != null && Boolean.parseBoolean(v.trim()))
+                .orElse(FALLBACK_GOOGLE_LOGIN_ENABLED);
+    }
+
     @Transactional
     public AppSettingsResponse updateSettings(User admin, UpdateAppSettingsRequest req) {
         requireSuperAdmin(admin);
@@ -84,15 +106,27 @@ public class AdminService {
         if (currency.isBlank() || currency.length() > 16) {
             throw ApiException.badRequest("Default currency is required");
         }
-        AppSetting setting = appSettingRepository.findById(DEFAULT_CURRENCY_KEY)
-                .orElseGet(() -> new AppSetting(DEFAULT_CURRENCY_KEY, currency));
         if (!currency.matches("[A-Z]{3,16}")) {
             throw ApiException.badRequest("Use a currency code such as USD");
         }
-        setting.setSettingValue(currency);
-        appSettingRepository.save(setting);
-        audit.adminAction(admin.getId(), "settings.default-currency-changed", "n/a");
-        return new AppSettingsResponse(currency);
+        if (req.googleLoginEnabled() == null) {
+            throw ApiException.badRequest("Google login setting is required");
+        }
+
+        AppSetting currencySetting = appSettingRepository.findById(DEFAULT_CURRENCY_KEY)
+                .orElseGet(() -> new AppSetting(DEFAULT_CURRENCY_KEY, currency));
+        currencySetting.setSettingValue(currency);
+        appSettingRepository.save(currencySetting);
+
+        boolean googleEnabled = Boolean.TRUE.equals(req.googleLoginEnabled());
+        AppSetting googleSetting = appSettingRepository.findById(GOOGLE_LOGIN_ENABLED_KEY)
+                .orElseGet(() -> new AppSetting(GOOGLE_LOGIN_ENABLED_KEY, String.valueOf(googleEnabled)));
+        googleSetting.setSettingValue(String.valueOf(googleEnabled));
+        appSettingRepository.save(googleSetting);
+
+        audit.adminAction(admin.getId(), "settings.updated",
+                "currency=" + currency + ",googleLogin=" + googleEnabled);
+        return new AppSettingsResponse(currency, googleEnabled, googleTokenService.isEnabled());
     }
 
     public AdminUsersResponse listUsers(User admin) {

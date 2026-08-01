@@ -94,7 +94,7 @@ directory. Security-relevant variables (all backend):
 | `MAX_REQUEST_BYTES` | Request-body ceiling. |
 | `GOOGLE_CLIENT_ID` | Audience for ID-token validation. |
 | `GOOGLE_HOSTED_DOMAIN` | Set only to restrict sign-in to one Workspace domain. |
-| `JPA_DDL_AUTO` | `validate` in production; apply `backend/src/main/resources/db/migration/V1__security_hardening.sql` instead of letting Hibernate mutate the schema. |
+| `JPA_DDL_AUTO` | `validate` (the default). Flyway owns the schema via `backend/src/main/resources/db/migration`; Hibernate never issues DDL, so the application role needs no DDL rights. |
 | `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_PASSWORD` | Bootstrap only. Unset `SUPER_ADMIN_PASSWORD` after first start. |
 
 ## 5. Deployment requirements

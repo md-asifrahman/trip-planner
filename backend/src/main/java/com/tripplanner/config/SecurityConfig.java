@@ -76,8 +76,14 @@ public class SecurityConfig {
                         "/api/auth/login",
                         "/api/auth/register",
                         "/api/auth/google",
-                        "/api/auth/config").permitAll()
+                        "/api/auth/config",
+                        // Reset is by definition reached without a session; the emailed token is
+                        // the credential. Rate limited by AuthRateLimitFilter.
+                        "/api/auth/password/forgot",
+                        "/api/auth/password/reset").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/settings/defaults").permitAll()
                 .requestMatchers("/api/health").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/public/**").permitAll()
                 // STOMP CONNECT is authenticated by StompAuthChannelInterceptor.
                 .requestMatchers("/ws/**").permitAll()
                 // Defence in depth: AdminService also re-checks the super-admin flag.

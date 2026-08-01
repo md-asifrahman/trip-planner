@@ -63,7 +63,6 @@ export function BudgetPanel({
 
   const locked = !!trip.locked || !!currentUser.frozen;
   const canManageAll = !locked && (trip.role === "OWNER" || trip.role === "EDITOR");
-  const canAddExpense = !locked;
 
   const byCategory = useMemo(() => {
     const map = new Map<string, number>();
@@ -88,25 +87,25 @@ export function BudgetPanel({
     return advanceByMemberId.get(b.memberId) || 0;
   }
 
-  useEffect(() => {
-    if (myMember?.id && !form.paidByMemberId) {
-      setForm((f) => ({ ...f, paidByMemberId: myMember.id }));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [myMember?.id]);
-
-  async function loadSettlement() {
-    try {
-      const data = await api<Settlement>(`/api/trips/${trip.id}/settlement`, {}, token);
-      setSettlement(data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load settlement");
-    }
-  }
+  // The payer defaults to the current user until they pick someone else. Derived here instead of
+  // being written back into `form` by an effect.
+  const selectedPayerId = form.paidByMemberId || myMember?.id || "";
 
   useEffect(() => {
-    loadSettlement();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    let cancelled = false;
+    (async () => {
+      try {
+        const data = await api<Settlement>(`/api/trips/${trip.id}/settlement`, {}, token);
+        if (!cancelled) setSettlement(data);
+      } catch (err) {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : "Could not load settlement");
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [trip.id, trip.expenses, token]);
 
   async function add(e: FormEvent) {
@@ -123,7 +122,7 @@ export function BudgetPanel({
             category: form.category,
             currency: form.currency,
             spentAt: toSpentAt(form.date, form.time),
-            paidByMemberId: form.paidByMemberId || undefined,
+            paidByMemberId: selectedPayerId || undefined,
           }),
         },
         token
@@ -212,7 +211,7 @@ export function BudgetPanel({
                 <label className="label">Paid by</label>
                 <select
                   className="field"
-                  value={form.paidByMemberId}
+                  value={selectedPayerId}
                   onChange={(e) => setForm({ ...form, paidByMemberId: e.target.value })}
                 >
                   {trip.members.map((m) => (
@@ -351,7 +350,7 @@ export function BudgetPanel({
                 {settlement.transfers.map((t, i) => (
                   <li
                     key={`${t.fromMemberId}-${t.toMemberId}-${i}`}
-                    className="rounded-xl border border-[var(--line)] bg-[var(--bg)] px-3 py-2 text-sm"
+                    className="rounded-xl border border-[var(--line)] bg-[var(--bg-inset)] px-3 py-2 text-sm"
                   >
                     <strong>{t.fromName}</strong> pays{" "}
                     <strong>

@@ -232,4 +232,6 @@ public class TripDtos {
     public record CreateNoteRequest(String title, String content) {}
 
     public record UpdateNoteRequest(String title, String content) {}
+
+    public record ShareLinkResponse(boolean enabled, String shareToken, String path) {}
 }

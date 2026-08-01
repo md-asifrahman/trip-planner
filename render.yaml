@@ -1,0 +1,93 @@
+# Render Blueprint — https://render.com/docs/blueprint-spec
+#
+# Deploys the Spring Boot API only. The Next.js frontend is deployed separately on Vercel with
+# its root directory set to `frontend/`.
+#
+# The database is intentionally NOT declared here: Render's free PostgreSQL instance is deleted
+# after 30 days and cannot be renewed, so the schema lives on an external free-tier host (Neon).
+# Supply its connection details through the DATABASE_* variables below.
+#
+# Every `sync: false` variable is a secret. Render prompts for it on first apply and never stores
+# it in this file — do not add real values here, this file is committed.
+
+services:
+  - type: web
+    name: wanderly-api
+    runtime: docker
+    plan: free
+    # Keep this in the same region as the database; cross-region round trips dominate request time.
+    region: oregon
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    # No health check path: the app has no actuator endpoint, and every other route is either
+    # authenticated or a 404, which Render would read as unhealthy. Port binding is checked anyway.
+    domains:
+      - api.trip.wheelsofwander.com
+    envVars:
+      # --- Database (external, e.g. Neon) --------------------------------------
+      # Must be a JDBC URL with TLS, not the postgresql:// string the provider shows by default:
+      #   jdbc:postgresql://<host>/<database>?sslmode=require
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_USERNAME
+        sync: false
+      - key: DATABASE_PASSWORD
+        sync: false
+
+      # --- Auth ----------------------------------------------------------------
+      # Generated once by Render. Rotating it signs every user out.
+      - key: JWT_SECRET
+        generateValue: true
+
+      # --- Origins -------------------------------------------------------------
+      # Startup fails if this contains '*' or a non-localhost http:// origin in production.
+      - key: CLIENT_ORIGIN
+        value: https://trip.wheelsofwander.com
+      - key: APP_URL
+        value: https://trip.wheelsofwander.com
+
+      # --- Security switches ---------------------------------------------------
+      - key: SECURITY_PRODUCTION
+        value: "true"
+      # Safe to trust here: Render's proxy overwrites X-Forwarded-For, so it cannot be spoofed.
+      # Without this the auth rate limiter would key every request to the same proxy address.
+      - key: TRUST_PROXY_HEADERS
+        value: "true"
+
+      # --- Mail ----------------------------------------------------------------
+      # Required: with SECURITY_PRODUCTION=true the app refuses to start when MAIL_HOST is empty,
+      # so password reset links can never be silently written to the log instead of emailed.
+      - key: MAIL_HOST
+        sync: false
+      - key: MAIL_PORT
+        value: "587"
+      - key: MAIL_USERNAME
+        sync: false
+      - key: MAIL_PASSWORD
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+
+      # --- Google Sign-In ------------------------------------------------------
+      # Public identifier, served to the browser via /api/auth/config. Leave unset to hide the
+      # Google button. The OAuth client secret is not used by this flow — never add it.
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+
+      # --- Cloudinary (profile photo uploads) ----------------------------------
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+
+      # --- Super admin bootstrap -----------------------------------------------
+      # Set SUPER_ADMIN_PASSWORD for the first boot only, then DELETE it from the Render
+      # dashboard and redeploy so the credential stops living in the environment.
+      - key: SUPER_ADMIN_EMAIL
+        sync: false
+      - key: SUPER_ADMIN_PASSWORD
+        sync: false
+      - key: SUPER_ADMIN_NAME
+        value: Super Admin

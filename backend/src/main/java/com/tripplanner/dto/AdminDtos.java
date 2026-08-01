@@ -9,10 +9,15 @@ import java.util.List;
 
 public class AdminDtos {
 
-    public record AppSettingsResponse(String defaultCurrency) {}
+    public record AppSettingsResponse(
+            String defaultCurrency,
+            boolean googleLoginEnabled,
+            boolean googleConfigured
+    ) {}
 
     public record UpdateAppSettingsRequest(
-            @NotBlank @Size(min = 1, max = 16) String defaultCurrency
+            @NotBlank @Size(min = 1, max = 16) String defaultCurrency,
+            @NotNull Boolean googleLoginEnabled
     ) {}
 
     public record AdminUserResponse(

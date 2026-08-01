@@ -286,45 +286,13 @@ function ProfileInner() {
                 </p>
 
                 <div className="mt-5 flex flex-col gap-5 sm:flex-row sm:items-start">
-                  <div className="flex flex-col items-start gap-3">
-                    <div className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-full border border-[var(--line)] bg-[var(--bg)] text-[var(--muted)]">
-                      {avatarPreview ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={avatarPreview} alt="" className="h-full w-full object-cover" />
-                      ) : (
-                        <UserGlyph size={48} />
-                      )}
-                    </div>
-                    {!profile.frozen && (
-                      <div className="flex flex-wrap gap-2">
-                        <button
-                          type="button"
-                          className="btn btn-soft btn-sm"
-                          onClick={() => fileRef.current?.click()}
-                        >
-                          Change photo
-                        </button>
-                        {avatarPreview && (
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            onClick={() => {
-                              setAvatarPreview(null);
-                              setSaved(false);
-                            }}
-                          >
-                            Remove
-                          </button>
-                        )}
-                      </div>
+                  <div className="flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[var(--line)] bg-[var(--bg-inset)] text-[var(--muted)]">
+                    {avatarPreview ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={avatarPreview} alt="" className="h-full w-full object-cover" />
+                    ) : (
+                      <UserGlyph size={48} />
                     )}
-                    <input
-                      ref={fileRef}
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => onPickPhoto(e.target.files?.[0] || null)}
-                    />
                   </div>
 
                   <div className="min-w-0 flex-1">
@@ -343,42 +311,72 @@ function ProfileInner() {
                     />
                   </div>
                 </div>
+
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => onPickPhoto(e.target.files?.[0] || null)}
+                />
+
+                {!profile.frozen && (
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        className="btn btn-soft btn-sm"
+                        onClick={() => fileRef.current?.click()}
+                      >
+                        Change photo
+                      </button>
+                      {avatarPreview && (
+                        <button
+                          type="button"
+                          className="btn btn-danger btn-sm"
+                          onClick={() => {
+                            setAvatarPreview(null);
+                            setSaved(false);
+                          }}
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </div>
+                    <button
+                      type="submit"
+                      className="btn btn-primary btn-sm ml-auto"
+                      disabled={saving || !dirty}
+                    >
+                      {saving ? "Saving…" : "Save"}
+                    </button>
+                  </div>
+                )}
+
+                {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
+                {saved && !dirty && (
+                  <p className="mt-3 text-sm text-[var(--brand-deep)]">Profile saved.</p>
+                )}
               </section>
 
               <section className="border-t border-[var(--line)] pt-6">
                 <h2 className="font-semibold">Account details</h2>
                 <p className="muted mt-1 text-sm">Read-only information for your account.</p>
                 <dl className="mt-4 grid gap-4 sm:grid-cols-2">
-                  <div className="rounded-2xl border border-[var(--line)] bg-[var(--bg)] px-4 py-3">
+                  <div className="rounded-2xl border border-[var(--line)] bg-[var(--bg-inset)] px-4 py-3">
                     <dt className="label mb-1">Email</dt>
                     <dd className="break-all font-medium">{profile.email}</dd>
                   </div>
-                  <div className="rounded-2xl border border-[var(--line)] bg-[var(--bg)] px-4 py-3">
+                  <div className="rounded-2xl border border-[var(--line)] bg-[var(--bg-inset)] px-4 py-3">
                     <dt className="label mb-1">Sign-in method</dt>
                     <dd className="font-medium">{providerLabel(profile.authProvider)}</dd>
                   </div>
-                  <div className="rounded-2xl border border-[var(--line)] bg-[var(--bg)] px-4 py-3">
+                  <div className="rounded-2xl border border-[var(--line)] bg-[var(--bg-inset)] px-4 py-3">
                     <dt className="label mb-1">Member since</dt>
                     <dd className="font-medium">{formatJoined(profile.createdAt)}</dd>
                   </div>
-                  <div className="rounded-2xl border border-[var(--line)] bg-[var(--bg)] px-4 py-3">
-                    <dt className="label mb-1">Account ID</dt>
-                    <dd className="break-all font-mono text-xs muted">{profile.id}</dd>
-                  </div>
                 </dl>
               </section>
-
-              {error && <p className="text-sm text-red-600">{error}</p>}
-              {saved && !dirty && <p className="text-sm text-[var(--brand-deep)]">Profile saved.</p>}
-
-              <div className="flex flex-wrap justify-end gap-2 border-t border-[var(--line)] pt-5">
-                <Link href="/dashboard" className="btn btn-ghost">
-                  Cancel
-                </Link>
-                <button type="submit" className="btn btn-primary" disabled={saving || !dirty || !!profile.frozen}>
-                  {saving ? "Saving…" : "Save changes"}
-                </button>
-              </div>
             </form>
 
             <section className="panel p-5 sm:p-8">

@@ -66,10 +66,11 @@ jobs:
         working-directory: frontend
         run: npm ci
 
+      # Blocking: the React hook rules catch real defects (stale refs, cascading renders), so a
+      # lint regression must not be able to land silently.
       - name: Lint
         working-directory: frontend
         run: npm run lint
-        continue-on-error: true
 
       # Only public values are needed; the build must never require a backend secret.
       - name: Build

@@ -58,6 +58,7 @@ public class AuthService {
     private final GoogleTokenService googleTokenService;
     private final CloudinaryService cloudinaryService;
     private final LoginAttemptService loginAttempts;
+    private final AdminService adminService;
     private final SecurityAuditLogger audit;
 
     /** Dummy hash so missing-user logins take similar time to real ones. */
@@ -71,6 +72,7 @@ public class AuthService {
             GoogleTokenService googleTokenService,
             CloudinaryService cloudinaryService,
             LoginAttemptService loginAttempts,
+            AdminService adminService,
             SecurityAuditLogger audit) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
@@ -79,15 +81,32 @@ public class AuthService {
         this.googleTokenService = googleTokenService;
         this.cloudinaryService = cloudinaryService;
         this.loginAttempts = loginAttempts;
+        this.adminService = adminService;
         this.audit = audit;
         this.timingPadHash = passwordEncoder.encode("timing-pad-not-a-real-password");
     }
 
     public AuthConfigResponse config() {
+        boolean enabled = isGoogleSignInAvailable();
         return new AuthConfigResponse(
-                googleTokenService.isEnabled(),
-                googleTokenService.isEnabled() ? googleTokenService.getClientId() : null
+                enabled,
+                enabled ? googleTokenService.getClientId() : null
         );
+    }
+
+    /** Client ID configured and the super-admin runtime switch is on. */
+    private boolean isGoogleSignInAvailable() {
+        return googleTokenService.isEnabled() && adminService.isGoogleLoginEnabled();
+    }
+
+    private void requireGoogleSignInAvailable() {
+        if (!googleTokenService.isEnabled()) {
+            throw ApiException.badRequest("Google sign-in is not configured on the server");
+        }
+        if (!adminService.isGoogleLoginEnabled()) {
+            audit.googleLoginRejected("admin-disabled");
+            throw ApiException.forbidden("Google sign-in is currently disabled by the administrator");
+        }
     }
 
     @Transactional
@@ -153,6 +172,7 @@ public class AuthService {
 
     @Transactional
     public AuthResponse loginWithGoogle(GoogleLoginRequest request) {
+        requireGoogleSignInAvailable();
         GoogleTokenService.GoogleProfile profile = googleTokenService.verify(request.idToken());
 
         Optional<User> bySubject = userRepository.findByGoogleId(profile.googleId());
@@ -277,6 +297,7 @@ public class AuthService {
     @Transactional
     public UserResponse linkGoogle(User user, LinkGoogleRequest request) {
         requireNotFrozen(user, "You cannot change sign-in methods.");
+        requireGoogleSignInAvailable();
         requireReauthentication(user, request.currentPassword());
 
         if (user.getGoogleId() != null) {

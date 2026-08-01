@@ -55,6 +55,23 @@ public class AuthDtos {
             @NotBlank @Size(min = 10, max = 128) String newPassword
     ) {}
 
+    /**
+     * Starts a password reset. The response is deliberately identical whether or not the address
+     * is registered, so this carries no hint of account existence.
+     */
+    public record ForgotPasswordRequest(
+            @NotBlank @Email @Size(max = 254) String email
+    ) {}
+
+    /** Redeems a reset link. The token arrives from the emailed URL, never from a session. */
+    public record ResetPasswordRequest(
+            @NotBlank @Size(max = 200) String token,
+            @NotBlank @Size(min = 10, max = 128) String newPassword
+    ) {}
+
+    /** Whether a reset link is still usable, so the page can say so before asking for a password. */
+    public record ResetTokenStatusResponse(boolean valid) {}
+
     /** Links a Google identity to the signed-in account. Re-authentication is required. */
     public record LinkGoogleRequest(
             @NotBlank @Size(max = 4096) String idToken,

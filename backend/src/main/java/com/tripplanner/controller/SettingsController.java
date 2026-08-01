@@ -16,7 +16,7 @@ public class SettingsController {
         this.adminService = adminService;
     }
 
-    /** Defaults used by trip creation (any authenticated user). */
+    /** Public app defaults (currency, etc.) — safe for guests and signed-in users. */
     @GetMapping("/defaults")
     public AppSettingsResponse defaults() {
         return adminService.getSettings();

@@ -91,7 +91,7 @@ export function LocationPickerMap({ value, fallbackCenter, onPick }: Props) {
       </div>
 
       {results.length > 0 && (
-        <ul className="max-h-28 space-y-1 overflow-y-auto rounded-xl border border-[var(--line)] bg-[var(--bg)] p-1 text-sm">
+        <ul className="max-h-28 space-y-1 overflow-y-auto rounded-xl border border-[var(--line)] bg-[var(--bg-inset)] p-1 text-sm">
           {results.map((p) => (
             <li key={`${p.lat}-${p.lng}-${p.name}`}>
               <button

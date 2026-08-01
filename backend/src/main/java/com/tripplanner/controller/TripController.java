@@ -48,6 +48,21 @@ public class TripController {
         return Map.of("message", "deleted");
     }
 
+    @GetMapping("/{tripId}/share")
+    public ShareLinkResponse getShare(@PathVariable String tripId) {
+        return tripService.getShareLink(tripId, AuthUtils.currentUser());
+    }
+
+    @PostMapping("/{tripId}/share")
+    public ShareLinkResponse enableShare(@PathVariable String tripId) {
+        return tripService.enableShareLink(tripId, AuthUtils.currentUser());
+    }
+
+    @DeleteMapping("/{tripId}/share")
+    public ShareLinkResponse revokeShare(@PathVariable String tripId) {
+        return tripService.revokeShareLink(tripId, AuthUtils.currentUser());
+    }
+
     @PostMapping("/{tripId}/members")
     public TripDetail addMember(@PathVariable String tripId, @RequestBody AddMemberRequest request) {
         return tripService.addMember(tripId, AuthUtils.currentUser(), request);

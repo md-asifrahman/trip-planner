@@ -19,16 +19,35 @@ export function useTheme() {
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const setHydrated = useAuth((s) => s.setHydrated);
-  const [dark, setDark] = useState(false);
+  // The blocking script in the root layout has already applied the class, so the current theme is
+  // read straight off the DOM instead of being set from an effect.
+  const [dark, setDark] = useState(
+    () => typeof document !== "undefined" && document.documentElement.classList.contains("dark")
+  );
+
+  // React reconciles <html> against the server-rendered className while hydrating, which strips the
+  // class the pre-paint script added. Re-assert it so the theme survives a reload; this keeps the
+  // DOM in step with `dark` rather than deriving state from it, so it is a plain external sync.
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", dark);
+  }, [dark]);
 
   useEffect(() => {
     // sockjs expects `global` in some bundlers
     (window as unknown as { global: typeof window }).global = window;
-    setHydrated(true);
-    const saved = localStorage.getItem("wanderly-theme");
-    const isDark = saved === "dark";
-    setDark(isDark);
-    document.documentElement.classList.toggle("dark", isDark);
+
+    // Unlock the UI after persist finishes (and immediately if it already has).
+    const finish = () => setHydrated(true);
+    const unsub = useAuth.persist.onFinishHydration(finish);
+    if (useAuth.persist.hasHydrated()) {
+      finish();
+    }
+    // Safety net: never leave the app stuck on skeletons if hydration callbacks miss.
+    const timeout = window.setTimeout(finish, 250);
+    return () => {
+      unsub();
+      window.clearTimeout(timeout);
+    };
   }, [setHydrated]);
 
   function toggleTheme() {

@@ -1,12 +1,13 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { differenceInCalendarDays, parseISO } from "date-fns";
 import { Nav } from "@/components/Nav";
 import { RequireAuth } from "@/components/RequireAuth";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { fetchDefaultCurrency } from "@/lib/app-defaults";
 import { COVER_PRESETS } from "@/lib/travel";
 import type { TripSummary } from "@/lib/types";
 
@@ -112,9 +113,8 @@ function DashboardInner() {
   const [memberModalOpen, setMemberModalOpen] = useState(false);
   const [defaultCurrency, setDefaultCurrency] = useState("USD");
 
-  async function load() {
+  const load = useCallback(async () => {
     if (!token) return;
-    setLoading(true);
     try {
       const data = await api<TripSummary[]>("/api/trips", {}, token);
       setTrips(data);
@@ -123,25 +123,30 @@ function DashboardInner() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [token]);
 
   useEffect(() => {
-    load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token]);
+    let cancelled = false;
+    (async () => {
+      await load();
+      if (cancelled) return;
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [load]);
 
   useEffect(() => {
     if (!token) return;
-    api<{ defaultCurrency: string }>("/api/settings/defaults", {}, token)
-      .then((s) => {
-        const c = (s.defaultCurrency || "USD").toUpperCase();
-        setDefaultCurrency(c);
-        setForm((f) => ({ ...f, baseCurrency: f.baseCurrency || c }));
-      })
-      .catch(() => null);
+    fetchDefaultCurrency(token).then((c) => {
+      setDefaultCurrency(c);
+      setForm((f) => ({ ...f, baseCurrency: f.baseCurrency === "USD" || !f.baseCurrency ? c : f.baseCurrency }));
+    });
   }, [token]);
 
-  const cover = useMemo(() => COVER_PRESETS[Math.floor(Math.random() * COVER_PRESETS.length)], [open]);
+  // Picked when the create-trip modal opens, not during render: Math.random() in render is impure
+  // and would hand a different cover to each render pass.
+  const [cover, setCover] = useState(COVER_PRESETS[0]);
 
   const filterCounts = useMemo(() => {
     const counts: Record<TripFilter, number> = {
@@ -247,6 +252,7 @@ function DashboardInner() {
     if (user?.frozen) return;
     setError("");
     resetForm();
+    setCover(COVER_PRESETS[Math.floor(Math.random() * COVER_PRESETS.length)]);
     setOpen(true);
   }
 

@@ -45,6 +45,8 @@ public class AuthRateLimitFilter extends OncePerRequestFilter {
             "/api/auth/google",
             "/api/auth/me/password",
             "/api/auth/me/google",
+            "/api/auth/password/",
+            "/api/public/",
     };
 
     private final SecurityProperties properties;

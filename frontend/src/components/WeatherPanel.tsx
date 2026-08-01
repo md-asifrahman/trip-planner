@@ -54,7 +54,7 @@ export function WeatherPanel({
       <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide muted">7-day weather near {destination}</h2>
       <div className="flex min-w-max gap-3">
         {days.map((d) => (
-          <div key={d.date} className="min-w-[110px] rounded-2xl border border-[var(--line)] bg-[var(--bg)] px-3 py-2 text-center">
+          <div key={d.date} className="min-w-[110px] rounded-2xl border border-[var(--line)] bg-[var(--bg-inset)] px-3 py-2 text-center">
             <div className="text-xs muted">{d.date.slice(5)}</div>
             <div className="mt-1 text-sm font-semibold">{d.label}</div>
             <div className="mt-1 text-xs">{Math.round(d.min)}° / {Math.round(d.max)}°</div>

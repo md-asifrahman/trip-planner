@@ -53,13 +53,10 @@ public class TripService {
     }
 
     public List<TripSummary> listTrips(User user) {
-        return tripRepository.findAllForUser(user.getId()).stream()
-                .map(trip -> {
-                    String role = tripMemberRepository.findByTripIdAndUserId(trip.getId(), user.getId())
-                            .map(m -> m.getRole().name())
-                            .orElse("VIEWER");
-                    return toSummary(trip, role);
-                })
+        return tripRepository.findAllForUserWithRole(user.getId()).stream()
+                .map(row -> toSummary(
+                        row.getTrip(),
+                        row.getRole() != null ? row.getRole().name() : MemberRole.VIEWER.name()))
                 .toList();
     }
 
@@ -167,6 +164,75 @@ public class TripService {
         access.requireOwner(tripId, user);
         tripRepository.deleteById(tripId);
         messaging.convertAndSend("/topic/trips/" + tripId, Map.of("type", "DELETED"));
+    }
+
+    public ShareLinkResponse getShareLink(String tripId, User user) {
+        access.requireOwner(tripId, user);
+        Trip trip = access.requireTrip(tripId);
+        return toShareLink(trip);
+    }
+
+    @Transactional
+    public ShareLinkResponse enableShareLink(String tripId, User user) {
+        access.requireOwner(tripId, user);
+        Trip trip = access.requireTrip(tripId);
+        if (trip.getShareToken() == null || trip.getShareToken().isBlank()) {
+            trip.setShareToken(newShareToken());
+            tripRepository.save(trip);
+        }
+        return toShareLink(trip);
+    }
+
+    @Transactional
+    public ShareLinkResponse revokeShareLink(String tripId, User user) {
+        access.requireOwner(tripId, user);
+        Trip trip = access.requireTrip(tripId);
+        trip.setShareToken(null);
+        tripRepository.save(trip);
+        return toShareLink(trip);
+    }
+
+    public TripDetail getPublicTripByShareToken(String shareToken) {
+        if (shareToken == null || shareToken.isBlank()) {
+            throw ApiException.notFound("Shared trip not found");
+        }
+        Trip trip = tripRepository.findByShareToken(shareToken.trim())
+                .orElseThrow(() -> ApiException.notFound("Shared trip not found"));
+        TripDetail detail = toDetail(trip, "VIEWER");
+        List<MemberResponse> redacted = detail.members().stream()
+                .map(m -> new MemberResponse(
+                        m.id(),
+                        null,
+                        m.name(),
+                        null,
+                        m.role(),
+                        m.registered()
+                ))
+                .toList();
+        return new TripDetail(
+                detail.id(), detail.title(), detail.destination(), detail.description(),
+                detail.coverUrl(), detail.startDate(), detail.endDate(), detail.baseCurrency(),
+                detail.budgetLimit(), detail.centerLat(), detail.centerLng(),
+                detail.createdAt(), detail.updatedAt(), detail.role(),
+                detail.status(), true,
+                redacted, detail.days(), detail.expenses(), detail.packingItems(), detail.notes()
+        );
+    }
+
+    private ShareLinkResponse toShareLink(Trip trip) {
+        String token = trip.getShareToken();
+        boolean enabled = token != null && !token.isBlank();
+        return new ShareLinkResponse(
+                enabled,
+                enabled ? token : null,
+                enabled ? "/share/" + token : null
+        );
+    }
+
+    private static String newShareToken() {
+        byte[] bytes = new byte[24];
+        new java.security.SecureRandom().nextBytes(bytes);
+        return java.util.HexFormat.of().formatHex(bytes);
     }
 
     @Transactional

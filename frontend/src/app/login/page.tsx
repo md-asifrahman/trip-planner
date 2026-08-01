@@ -5,6 +5,7 @@ import { FormEvent, useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { GoogleSignInButton } from "@/components/GoogleSignInButton";
+import { continueAfterAuth } from "@/lib/post-auth-path";
 
 export default function LoginPage() {
   const login = useAuth((s) => s.login);
@@ -21,7 +22,11 @@ export default function LoginPage() {
       setLoading(true);
       try {
         await loginWithGoogle(idToken);
-        router.push("/dashboard");
+        router.push(await continueAfterAuth());
+      } catch (err) {
+        // Common case after security hardening: a password account already exists for this
+        // Google email, and auto-linking is refused. Surface the server message as written.
+        setError(err instanceof Error ? err.message : "Google sign-in failed");
       } finally {
         setLoading(false);
       }
@@ -35,7 +40,7 @@ export default function LoginPage() {
     setLoading(true);
     try {
       await login(email, password);
-      router.push("/dashboard");
+      router.push(await continueAfterAuth());
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed");
     } finally {
@@ -65,7 +70,15 @@ export default function LoginPage() {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
         />
-        <label className="label mt-4">Password</label>
+        <div className="mt-4 flex items-baseline justify-between">
+          <label className="label">Password</label>
+          <Link
+            href="/forgot-password"
+            className="text-sm font-semibold text-[var(--brand-deep)]"
+          >
+            Forgot password?
+          </Link>
+        </div>
         <input
           className="field"
           type="password"

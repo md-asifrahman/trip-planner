@@ -114,7 +114,14 @@ function TripInner() {
   }, [token, tripId]);
 
   useEffect(() => {
-    load();
+    let cancelled = false;
+    (async () => {
+      await load();
+      if (cancelled) return;
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [load]);
 
   useTripSocket(tripId, load);

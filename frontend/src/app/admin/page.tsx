@@ -9,7 +9,11 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { checkPassword, isPasswordStrong, passwordScore } from "@/lib/password";
 
-type AppSettings = { defaultCurrency: string };
+type AppSettings = {
+  defaultCurrency: string;
+  googleLoginEnabled: boolean;
+  googleConfigured: boolean;
+};
 
 type AdminUser = {
   id: string;
@@ -36,6 +40,7 @@ function AdminInner() {
 
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [currency, setCurrency] = useState("USD");
+  const [googleLoginEnabled, setGoogleLoginEnabled] = useState(true);
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -52,10 +57,9 @@ function AdminInner() {
     }
   }, [user, router]);
 
+  // No state is set before the first await, so mounting this page does not cascade renders.
   const load = useCallback(async () => {
     if (!token) return;
-    setLoading(true);
-    setError("");
     try {
       const [s, u] = await Promise.all([
         api<AppSettings>("/api/admin/settings", {}, token),
@@ -63,7 +67,9 @@ function AdminInner() {
       ]);
       setSettings(s);
       setCurrency(s.defaultCurrency || "USD");
+      setGoogleLoginEnabled(!!s.googleLoginEnabled);
       setUsers(u.users || []);
+      setError("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load control panel");
     } finally {
@@ -72,7 +78,14 @@ function AdminInner() {
   }, [token]);
 
   useEffect(() => {
-    load();
+    let cancelled = false;
+    (async () => {
+      await load();
+      if (cancelled) return;
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [load]);
 
   async function saveSettings(e: FormEvent) {
@@ -84,12 +97,19 @@ function AdminInner() {
     try {
       const s = await api<AppSettings>(
         "/api/admin/settings",
-        { method: "PUT", body: JSON.stringify({ defaultCurrency: currency.trim().toUpperCase() }) },
+        {
+          method: "PUT",
+          body: JSON.stringify({
+            defaultCurrency: currency.trim().toUpperCase(),
+            googleLoginEnabled,
+          }),
+        },
         token
       );
       setSettings(s);
       setCurrency(s.defaultCurrency);
-      setMessage("Default currency saved.");
+      setGoogleLoginEnabled(!!s.googleLoginEnabled);
+      setMessage("Settings saved.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save settings");
     } finally {
@@ -203,23 +223,71 @@ function AdminInner() {
             <section className="panel p-5 sm:p-6">
               <h2 className="font-semibold text-lg">App settings</h2>
               <p className="muted mt-1 text-sm">
-                Default currency for new trips. Users can still change it when creating a trip.
+                Defaults and sign-in options for the whole app. Users can still change currency when
+                creating a trip.
               </p>
-              <form onSubmit={saveSettings} className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
-                <div className="min-w-0 flex-1">
-                  <label className="label">Default currency</label>
-                  <input
-                    className="field"
-                    required
-                    maxLength={16}
-                    value={currency}
-                    onChange={(e) => setCurrency(e.target.value.toUpperCase())}
-                    placeholder={settings?.defaultCurrency || "USD"}
-                  />
+              <form onSubmit={saveSettings} className="mt-4 space-y-5">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                  <div className="min-w-0 flex-1">
+                    <label className="label">Default currency</label>
+                    <input
+                      className="field"
+                      required
+                      maxLength={16}
+                      value={currency}
+                      onChange={(e) => setCurrency(e.target.value.toUpperCase())}
+                      placeholder={settings?.defaultCurrency || "USD"}
+                    />
+                  </div>
                 </div>
-                <button type="submit" className="btn btn-primary" disabled={savingSettings}>
-                  {savingSettings ? "Saving…" : "Save"}
-                </button>
+
+                <div className="rounded-2xl border border-[var(--line)] bg-[var(--bg-inset)] px-4 py-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold">Google sign-in</p>
+                      <p className="muted mt-1 text-sm">
+                        When off, the Google button is hidden on login and signup, and Google login
+                        or linking is refused by the API.
+                      </p>
+                      {!settings?.googleConfigured && (
+                        <p className="mt-2 text-sm text-[var(--accent)]">
+                          Google Client ID is not configured in the server environment, so the
+                          button stays hidden even if this switch is on.
+                        </p>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={googleLoginEnabled}
+                      aria-label="Toggle Google sign-in"
+                      onClick={() => setGoogleLoginEnabled((v) => !v)}
+                      className={`relative h-8 w-14 shrink-0 rounded-full border transition ${
+                        googleLoginEnabled
+                          ? "border-transparent bg-[var(--brand)]"
+                          : "border-[var(--line)] bg-[color-mix(in_srgb,var(--muted)_22%,var(--bg-inset))]"
+                      }`}
+                    >
+                      <span
+                        className={`absolute top-0.5 left-0.5 h-6 w-6 rounded-full shadow-sm transition ${
+                          googleLoginEnabled
+                            ? "translate-x-6 border border-white/40 bg-white"
+                            : "translate-x-0 border border-[var(--line)] bg-[var(--bg-elevated)]"
+                        }`}
+                      />
+                    </button>
+                  </div>
+                  <p className="muted mt-2 text-xs">
+                    Currently {googleLoginEnabled ? "enabled" : "disabled"}
+                    {settings?.googleConfigured ? "" : " · client ID missing"}
+                  </p>
+                </div>
+
+                <div className="flex justify-end">
+                  <button type="submit" className="btn btn-primary" disabled={savingSettings}>
+                    {savingSettings ? "Saving…" : "Save settings"}
+                  </button>
+                </div>
               </form>
             </section>
 

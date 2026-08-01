@@ -95,23 +95,37 @@ export DATABASE_PASSWORD=yourpassword
 
 ## Run locally
 
-### 1. Backend
+One command from the project root (starts API + app):
+
+```bash
+./start.sh
+```
+
+- App: http://localhost:3000  
+- API: http://localhost:8080  
+- Press **Ctrl+C** to stop both, or run `./stop.sh`
+
+Background mode:
+
+```bash
+./start.sh --detach
+./stop.sh
+```
+
+Logs land in `.run/logs/`.
+
+### Manual (two terminals)
+
+**Backend**
 
 ```bash
 cd backend
 mvn spring-boot:run
 ```
 
-Optional env vars:
-
-```bash
-export JWT_SECRET='replace-with-a-long-random-secret-at-least-32-chars'
-export GOOGLE_CLIENT_ID='your-google-oauth-web-client-id.apps.googleusercontent.com'
-```
-
 API: http://localhost:8080
 
-### 2. Frontend
+**Frontend**
 
 ```bash
 cd frontend
