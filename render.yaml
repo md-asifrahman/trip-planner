@@ -16,7 +16,8 @@ services:
     runtime: docker
     plan: free
     # Keep this in the same region as the database; cross-region round trips dominate request time.
-    region: oregon
+    # The Neon project lives in ap-southeast-1.
+    region: singapore
     rootDir: backend
     dockerfilePath: ./Dockerfile
     # No health check path: the app has no actuator endpoint, and every other route is either
