@@ -1,6 +1,8 @@
 # Wanderly — Trip Planner
 
-Full-stack collaborative trip planner: **Next.js** frontend + **Spring Boot** backend.
+Full-stack collaborative trip planner: **Next.js** frontend + **Spring Boot** backend, plus two
+mobile clients against the same API — an **Expo / React Native** app (runs in Expo Go) and a native
+**Android** app (Kotlin + Jetpack Compose).
 
 ## Features
 
@@ -165,4 +167,58 @@ If `GOOGLE_CLIENT_ID` is empty, email/password still works and the Google button
 ```
 backend/   Spring Boot 3 + JPA + Security + WebSocket
 frontend/  Next.js App Router + Tailwind + Leaflet
+mobile/    Expo SDK 54 + React Native   (see mobile/README.md)
+android/   Kotlin + Jetpack Compose     (see android/README.md)
 ```
+
+## Mobile
+
+Both mobile clients consume the same REST API and auth with the same Bearer JWT. Each covers trips,
+the day-by-day itinerary and the budget/settlement view.
+
+The **Expo app is the maintained one** and is offline-first: it works fully with no account, storing
+everything on the device, and a "Log in to sync" action uploads that data and merges it with
+whatever the account already has. The Kotlin app in `android/` is online-only and has not been
+updated since.
+
+### Expo (recommended for testing)
+
+Runs in **Expo Go** on a physical phone — no Android Studio or emulator needed.
+
+```bash
+cd backend && mvn spring-boot:run     # terminal 1
+cd mobile && npm install && npx expo start   # terminal 2 — then scan the QR code
+```
+
+The app discovers the backend automatically from the Expo dev server's LAN address, so there is
+nothing to configure as long as the phone is on the same Wi-Fi. Offline behaviour, the sync and
+conflict rules, and the Google Sign-In limitation are in **[mobile/README.md](mobile/README.md)**.
+
+### Backend changes for mobile
+
+Two additions, both inert for the web app:
+
+- **`POST /api/trips/import`** accepts a whole trip (days, activities, expenses) in a single
+  transaction so guest data uploads atomically. It creates a new trip rather than merging into an
+  existing one: a device that has been offline cannot know what is already on the account, and
+  adding is recoverable by deleting whereas a bad merge is not.
+- **`client_id` idempotency keys** (migration `V4`) on trips, days, activities and expenses. A
+  mobile client that loses a response cannot tell whether the write landed, so it retries; the key
+  lets the server return the row it already created instead of a duplicate. The web app sends no
+  key, the column stays NULL, and Postgres unique indexes ignore NULLs — so nothing changes for it.
+
+`V4` is additive (nullable columns plus unique indexes), needs no backfill and no downtime.
+Note that once it has run, an older build of the backend will fail Flyway validation against that
+database, since the schema is ahead of the migrations that build knows about.
+
+### Native Android
+
+```bash
+cd android
+JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home ./gradlew assembleDebug
+```
+
+Point it at a backend with `apiBaseUrl` in `android/local.properties` (gitignored); the debug default
+is `http://10.0.2.2:8080/`, which is how an emulator reaches a server running on this machine. Setup,
+Google Sign-In registration and the current feature gaps are documented in
+**[android/README.md](android/README.md)**.
