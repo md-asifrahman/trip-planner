@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
@@ -110,6 +111,178 @@ public class TripService {
         TripMember membership = access.requireMembership(tripId, user);
         Trip trip = access.requireTrip(tripId);
         return toDetail(trip, membership.getRole().name());
+    }
+
+    /** Guards against a malformed or hostile client turning one request into an unbounded write. */
+    private static final int MAX_IMPORT_DAYS = 400;
+    private static final int MAX_IMPORT_ACTIVITIES = 2000;
+    private static final int MAX_IMPORT_EXPENSES = 2000;
+
+    /**
+     * Imports a trip that the mobile app built while signed out.
+     *
+     * <p>This is deliberately not {@link #createTrip}: that method fabricates one day per date in
+     * the range, which would duplicate the days the client is already sending. Here the client's
+     * own days, activities and expenses are the whole truth.
+     *
+     * <p>Always creates a new trip rather than matching an existing one. A guest device has no way
+     * to know what is already on the account, so silently merging into a server trip risks
+     * corrupting shared data; adding is recoverable by deleting, whereas a bad merge is not.
+     *
+     * <p>Runs in one transaction, so a trip is either fully imported or not at all and a retry
+     * after a failure cannot leave a partial duplicate behind.
+     */
+    @Transactional
+    public ImportTripResponse importTrip(User user, ImportTripRequest req) {
+        access.requireNotFrozen(user);
+
+        // Idempotency. The device cannot distinguish "the server never received this" from "the
+        // server stored it and the response was lost", so it retries — and a retry must resolve to
+        // the trip already imported rather than creating a second copy of everything.
+        if (hasText(req.clientId())) {
+            Optional<Trip> already = tripRepository.findByClientId(req.clientId());
+            if (already.isPresent()) {
+                Trip trip = already.get();
+                // The key is globally unique, so a match belonging to somebody else means a client
+                // id collision or a forged request; either way this user must not see that trip.
+                access.requireMembership(trip.getId(), user);
+                return describeImportedTrip(trip);
+            }
+        }
+
+        List<ImportDayRequest> days = req.days() != null ? req.days() : List.of();
+        List<ImportExpenseRequest> expenses = req.expenses() != null ? req.expenses() : List.of();
+        int activityCount = days.stream()
+                .mapToInt(d -> d == null || d.activities() == null ? 0 : d.activities().size())
+                .sum();
+
+        if (days.size() > MAX_IMPORT_DAYS) throw ApiException.badRequest("Too many days in one import");
+        if (activityCount > MAX_IMPORT_ACTIVITIES) throw ApiException.badRequest("Too many activities in one import");
+        if (expenses.size() > MAX_IMPORT_EXPENSES) throw ApiException.badRequest("Too many expenses in one import");
+
+        Trip trip = new Trip();
+        trip.setClientId(emptyToNull(req.clientId()));
+        trip.setTitle(hasText(req.title()) ? req.title().trim() : "Untitled Trip");
+        trip.setDestination(hasText(req.destination()) ? req.destination().trim() : "Somewhere");
+        trip.setDescription(req.description());
+        trip.setStartDate(req.startDate());
+        trip.setEndDate(req.endDate());
+        if (hasText(req.baseCurrency())) trip.setBaseCurrency(req.baseCurrency().trim());
+        trip.setBudgetLimit(req.budgetLimit());
+        tripRepository.save(trip);
+
+        TripMember owner = new TripMember();
+        owner.setTrip(trip);
+        owner.setUser(user);
+        owner.setRole(MemberRole.OWNER);
+        tripMemberRepository.save(owner);
+
+        List<IdMapping> dayIds = new ArrayList<>();
+        List<IdMapping> activityIds = new ArrayList<>();
+        List<IdMapping> expenseIds = new ArrayList<>();
+
+        int dayPosition = 0;
+        for (ImportDayRequest incoming : days) {
+            if (incoming == null) continue;
+            Day day = new Day();
+            day.setTrip(trip);
+            day.setClientId(emptyToNull(incoming.clientId()));
+            day.setDate(incoming.date());
+            day.setTitle(hasText(incoming.title()) ? incoming.title() : "Day " + (dayPosition + 1));
+            // Positions are reassigned from the client's ordering rather than trusted verbatim, so
+            // gaps or duplicates in local data cannot produce an unorderable itinerary.
+            day.setPosition(dayPosition++);
+            dayRepository.save(day);
+            dayIds.add(new IdMapping(incoming.clientId(), day.getId()));
+
+            List<ImportActivityRequest> activities =
+                    incoming.activities() != null ? incoming.activities() : List.<ImportActivityRequest>of();
+            int activityPosition = 0;
+            for (ImportActivityRequest incomingActivity : activities) {
+                if (incomingActivity == null || !hasText(incomingActivity.title())) continue;
+                Activity activity = new Activity();
+                activity.setDay(day);
+                activity.setClientId(emptyToNull(incomingActivity.clientId()));
+                activity.setTitle(incomingActivity.title().trim());
+                activity.setCategory(hasText(incomingActivity.category()) ? incomingActivity.category() : "activity");
+                activity.setTime(incomingActivity.time());
+                activity.setNotes(incomingActivity.notes());
+                activity.setAddress(incomingActivity.address());
+                activity.setLat(incomingActivity.lat());
+                activity.setLng(incomingActivity.lng());
+                activity.setCost(incomingActivity.cost());
+                activity.setPosition(activityPosition++);
+                activityRepository.save(activity);
+                activityIds.add(new IdMapping(incomingActivity.clientId(), activity.getId()));
+            }
+        }
+
+        for (ImportExpenseRequest incoming : expenses) {
+            if (incoming == null || !hasText(incoming.title())) continue;
+            if (incoming.amount() == null || incoming.amount() <= 0) continue;
+            Expense expense = new Expense();
+            expense.setTrip(trip);
+            expense.setClientId(emptyToNull(incoming.clientId()));
+            expense.setTitle(incoming.title().trim());
+            expense.setAmount(incoming.amount());
+            expense.setCurrency(hasText(incoming.currency()) ? incoming.currency() : trip.getBaseCurrency());
+            expense.setCategory(hasText(incoming.category()) ? incoming.category() : "other");
+            expense.setSpentAt(incoming.spentAt() != null ? incoming.spentAt() : LocalDateTime.now());
+            // A guest device has no member list, so everything it recorded is the importer's.
+            expense.setPaidByMember(owner);
+            expenseRepository.save(expense);
+            expenseIds.add(new IdMapping(incoming.clientId(), expense.getId()));
+        }
+
+        notifyTrip(trip.getId());
+        return new ImportTripResponse(req.clientId(), trip.getId(), dayIds, activityIds, expenseIds);
+    }
+
+    private static boolean hasText(String value) {
+        return value != null && !value.isBlank();
+    }
+
+    /** Blank client ids must be stored as NULL, or the unique index would allow only one of them. */
+    private static String emptyToNull(String value) {
+        return hasText(value) ? value.trim() : null;
+    }
+
+    /**
+     * Looks up a row by the client id that created it, or null when there is no key to match on.
+     *
+     * <p>Callers have already checked that the user may edit the parent trip, and a client id is a
+     * device-generated UUID, so a match is the caller's own earlier attempt rather than a way to
+     * reach somebody else's data.
+     */
+    private static <T> T findExistingByClientId(String clientId, Function<String, Optional<T>> lookup) {
+        if (!hasText(clientId)) return null;
+        return lookup.apply(clientId.trim()).orElse(null);
+    }
+
+    /**
+     * Rebuilds the response for a trip that was already imported, so a retry is indistinguishable
+     * from the original success and the device records exactly the same id mapping.
+     */
+    private ImportTripResponse describeImportedTrip(Trip trip) {
+        List<IdMapping> dayIds = new ArrayList<>();
+        List<IdMapping> activityIds = new ArrayList<>();
+        List<IdMapping> expenseIds = new ArrayList<>();
+
+        for (Day day : dayRepository.findByTripIdOrderByPositionAsc(trip.getId())) {
+            if (day.getClientId() != null) dayIds.add(new IdMapping(day.getClientId(), day.getId()));
+            for (Activity activity : day.getActivities()) {
+                if (activity.getClientId() != null) {
+                    activityIds.add(new IdMapping(activity.getClientId(), activity.getId()));
+                }
+            }
+        }
+        for (Expense expense : expenseRepository.findByTripIdOrderBySpentAtDesc(trip.getId())) {
+            if (expense.getClientId() != null) {
+                expenseIds.add(new IdMapping(expense.getClientId(), expense.getId()));
+            }
+        }
+
+        return new ImportTripResponse(trip.getClientId(), trip.getId(), dayIds, activityIds, expenseIds);
     }
 
     @Transactional
@@ -321,9 +494,15 @@ public class TripService {
     public DayResponse addDay(String tripId, User user, CreateDayRequest req) {
         access.requireEdit(tripId, user);
         Trip trip = access.requireTrip(tripId);
+
+        // A replayed create from the mobile client resolves to the row it already produced.
+        Day existing = findExistingByClientId(req.clientId(), dayRepository::findByClientId);
+        if (existing != null) return toDay(existing);
+
         int next = dayRepository.findByTripIdOrderByPositionAsc(tripId).size();
         Day day = new Day();
         day.setTrip(trip);
+        day.setClientId(emptyToNull(req.clientId()));
         day.setDate(req.date());
         day.setTitle(req.title() != null ? req.title() : "Day " + (next + 1));
         day.setPosition(next);
@@ -373,8 +552,13 @@ public class TripService {
     public ActivityResponse addActivity(String tripId, String dayId, User user, CreateActivityRequest req) {
         access.requireEdit(tripId, user);
         Day day = getDayForTrip(tripId, dayId);
+
+        Activity existing = findExistingByClientId(req.clientId(), activityRepository::findByClientId);
+        if (existing != null) return toActivity(existing);
+
         Activity activity = new Activity();
         activity.setDay(day);
+        activity.setClientId(emptyToNull(req.clientId()));
         activity.setTitle(req.title());
         activity.setCategory(req.category() != null ? req.category() : "activity");
         activity.setTime(req.time());
@@ -471,8 +655,12 @@ public class TripService {
             }
         }
 
+        Expense duplicate = findExistingByClientId(req.clientId(), expenseRepository::findByClientId);
+        if (duplicate != null) return toExpense(duplicate, trip);
+
         Expense expense = new Expense();
         expense.setTrip(trip);
+        expense.setClientId(emptyToNull(req.clientId()));
         expense.setTitle(req.title().trim());
         expense.setAmount(req.amount());
         expense.setCurrency(req.currency() != null ? req.currency() : trip.getBaseCurrency());

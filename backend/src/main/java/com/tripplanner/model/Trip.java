@@ -14,6 +14,14 @@ public class Trip {
     @GeneratedValue(strategy = GenerationType.UUID)
     private String id;
 
+    /**
+     * The id the mobile client generated for its own copy of this row, or null for rows created
+     * anywhere else. Unique, so replaying a create that already succeeded resolves to this row
+     * instead of inserting a duplicate.
+     */
+    @Column(length = 64, unique = true)
+    private String clientId;
+
     @Column(nullable = false)
     private String title;
 
@@ -99,4 +107,6 @@ public class Trip {
     public List<Expense> getExpenses() { return expenses; }
     public List<PackingItem> getPackingItems() { return packingItems; }
     public List<Note> getNotes() { return notes; }
+    public String getClientId() { return clientId; }
+    public void setClientId(String clientId) { this.clientId = clientId; }
 }

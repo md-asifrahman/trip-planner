@@ -27,6 +27,17 @@ public class TripController {
         return tripService.createTrip(AuthUtils.currentUser(), request);
     }
 
+    /**
+     * Uploads a trip the mobile app built while signed out, in one transactional call.
+     *
+     * <p>Mapped before {@code /{tripId}} is irrelevant here — Spring matches the literal path
+     * first — but it is grouped with the collection routes because it creates a trip.
+     */
+    @PostMapping("/import")
+    public ImportTripResponse importTrip(@RequestBody ImportTripRequest request) {
+        return tripService.importTrip(AuthUtils.currentUser(), request);
+    }
+
     @GetMapping("/{tripId}")
     public TripDetail get(@PathVariable String tripId) {
         return tripService.getTripDetail(tripId, AuthUtils.currentUser());

@@ -15,4 +15,7 @@ public interface DayRepository extends JpaRepository<Day, String> {
 
     @Query("SELECT DISTINCT d FROM Day d LEFT JOIN FETCH d.activities WHERE d.trip.id = :tripId")
     List<Day> findByTripIdWithActivities(@Param("tripId") String tripId);
+
+    /** Resolves a replayed mobile create back to the day it already produced. */
+    Optional<Day> findByClientId(String clientId);
 }

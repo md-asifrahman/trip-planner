@@ -11,6 +11,14 @@ public class Expense {
     @GeneratedValue(strategy = GenerationType.UUID)
     private String id;
 
+    /**
+     * The id the mobile client generated for its own copy of this row, or null for rows created
+     * anywhere else. Unique, so replaying a create that already succeeded resolves to this row
+     * instead of inserting a duplicate.
+     */
+    @Column(length = 64, unique = true)
+    private String clientId;
+
     @ManyToOne(optional = false, fetch = FetchType.LAZY)
     @JoinColumn(name = "trip_id")
     private Trip trip;
@@ -52,4 +60,6 @@ public class Expense {
     public void setSpentAt(LocalDateTime spentAt) { this.spentAt = spentAt; }
     public TripMember getPaidByMember() { return paidByMember; }
     public void setPaidByMember(TripMember paidByMember) { this.paidByMember = paidByMember; }
+    public String getClientId() { return clientId; }
+    public void setClientId(String clientId) { this.clientId = clientId; }
 }

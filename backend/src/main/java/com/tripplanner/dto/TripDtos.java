@@ -114,7 +114,12 @@ public class TripDtos {
             List<ActivityResponse> activities
     ) {}
 
-    public record CreateDayRequest(LocalDate date, String title) {}
+    /**
+     * {@code clientId} is optional and only sent by the mobile app, which creates the row locally
+     * before uploading it. It makes the create idempotent: a retry after a lost response resolves
+     * to the row already stored rather than adding a second one. The web app omits it.
+     */
+    public record CreateDayRequest(LocalDate date, String title, String clientId) {}
 
     public record UpdateDayRequest(LocalDate date, String title, Integer position) {}
 
@@ -132,6 +137,7 @@ public class TripDtos {
             int position
     ) {}
 
+    /** {@code clientId} is the mobile idempotency key; see {@link CreateDayRequest}. */
     public record CreateActivityRequest(
             String title,
             String category,
@@ -140,7 +146,8 @@ public class TripDtos {
             String address,
             Double lat,
             Double lng,
-            Double cost
+            Double cost,
+            String clientId
     ) {}
 
     public record UpdateActivityRequest(
@@ -171,13 +178,15 @@ public class TripDtos {
             boolean paidByRegistered
     ) {}
 
+    /** {@code clientId} is the mobile idempotency key; see {@link CreateDayRequest}. */
     public record CreateExpenseRequest(
             String title,
             Double amount,
             String currency,
             String category,
             LocalDateTime spentAt,
-            String paidByMemberId
+            String paidByMemberId,
+            String clientId
     ) {}
 
     public record UpdateExpenseRequest(
@@ -234,4 +243,65 @@ public class TripDtos {
     public record UpdateNoteRequest(String title, String content) {}
 
     public record ShareLinkResponse(boolean enabled, String shareToken, String path) {}
+
+    // ------------------------------------------------------------------ offline import
+    //
+    // Used by the mobile app to upload a trip built while signed out. The whole aggregate arrives
+    // in one transactional call so a trip is never half-imported, and every entity carries the
+    // client's own id so the response can hand back an exact local-id -> server-id mapping rather
+    // than relying on positional order.
+
+    public record ImportTripRequest(
+            String clientId,
+            String title,
+            String destination,
+            String description,
+            LocalDate startDate,
+            LocalDate endDate,
+            String baseCurrency,
+            Double budgetLimit,
+            List<ImportDayRequest> days,
+            List<ImportExpenseRequest> expenses
+    ) {}
+
+    public record ImportDayRequest(
+            String clientId,
+            LocalDate date,
+            String title,
+            Integer position,
+            List<ImportActivityRequest> activities
+    ) {}
+
+    public record ImportActivityRequest(
+            String clientId,
+            String title,
+            String category,
+            String time,
+            String notes,
+            String address,
+            Double lat,
+            Double lng,
+            Double cost,
+            Integer position
+    ) {}
+
+    public record ImportExpenseRequest(
+            String clientId,
+            String title,
+            Double amount,
+            String currency,
+            String category,
+            LocalDateTime spentAt
+    ) {}
+
+    /** One client id paired with the server id it was stored as. */
+    public record IdMapping(String clientId, String serverId) {}
+
+    public record ImportTripResponse(
+            String clientId,
+            String tripId,
+            List<IdMapping> days,
+            List<IdMapping> activities,
+            List<IdMapping> expenses
+    ) {}
 }

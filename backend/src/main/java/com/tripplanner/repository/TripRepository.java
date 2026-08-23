@@ -36,4 +36,7 @@ public interface TripRepository extends JpaRepository<Trip, String> {
     Optional<Trip> findByIdWithMembers(@Param("id") String id);
 
     Optional<Trip> findByShareToken(String shareToken);
+
+    /** Resolves a replayed mobile create back to the trip it already produced. */
+    Optional<Trip> findByClientId(String clientId);
 }
