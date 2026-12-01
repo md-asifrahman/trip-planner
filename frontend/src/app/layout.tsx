@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
-import { Fraunces, Outfit } from "next/font/google";
+import { Fraunces, Noto_Sans_Bengali, Outfit } from "next/font/google";
 import { connection } from "next/server";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import "./globals.css";
 import { Providers } from "@/components/Providers";
+import { BN } from "@/lib/i18n/bn";
+import { LANG_COOKIE, parseLang } from "@/lib/i18n/lang";
 
 const display = Fraunces({
   subsets: ["latin"],
@@ -15,10 +17,21 @@ const body = Outfit({
   variable: "--font-body",
 });
 
-export const metadata: Metadata = {
-  title: "Wanderly — Plan trips together",
-  description: "Map-first collaborative trip planner with budgets, packing, and live sync.",
-};
+// Outfit and Fraunces have no Bengali glyphs; this supplies them when the UI is in Bangla.
+const bengali = Noto_Sans_Bengali({
+  subsets: ["bengali"],
+  variable: "--font-bengali",
+});
+
+const TITLE = "Wanderly — Plan trips together";
+const DESCRIPTION = "Map-first collaborative trip planner with budgets, packing, and live sync.";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const lang = parseLang((await cookies()).get(LANG_COOKIE)?.value);
+  return lang === "bn"
+    ? { title: BN[TITLE] ?? TITLE, description: BN[DESCRIPTION] ?? DESCRIPTION }
+    : { title: TITLE, description: DESCRIPTION };
+}
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   // Next.js can only stamp the per-request CSP nonce onto its bootstrap scripts while rendering
@@ -26,9 +39,14 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   // and `strict-dynamic` would block every script.
   await connection();
   const nonce = (await headers()).get("x-nonce") ?? undefined;
+  const lang = parseLang((await cookies()).get(LANG_COOKIE)?.value);
 
   return (
-    <html lang="en" className={`${display.variable} ${body.variable}`} suppressHydrationWarning>
+    <html
+      lang={lang}
+      className={`${display.variable} ${body.variable} ${bengali.variable}`}
+      suppressHydrationWarning
+    >
       <head>
         {/* Lets client code (Google Identity script) attach the same CSP nonce. */}
         {nonce ? <meta name="csp-nonce" content={nonce} /> : null}
@@ -51,7 +69,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         />
       </head>
       <body>
-        <Providers>{children}</Providers>
+        <Providers initialLang={lang}>{children}</Providers>
       </body>
     </html>
   );

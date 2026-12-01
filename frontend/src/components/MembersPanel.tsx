@@ -4,6 +4,7 @@ import { FormEvent, useState } from "react";
 import { api } from "@/lib/api";
 import type { TripDetail } from "@/lib/types";
 import { ShareLinkPanel } from "@/components/ShareLinkPanel";
+import { useT } from "@/lib/i18n";
 
 export function MembersPanel({
   trip,
@@ -16,6 +17,7 @@ export function MembersPanel({
   onChanged: () => void;
   readOnly?: boolean;
 }) {
+  const t = useT();
   const locked = readOnly || !!trip.locked;
   const isOwner = trip.role === "OWNER" && !locked;
   const [name, setName] = useState("");
@@ -46,7 +48,7 @@ export function MembersPanel({
       setAdvanceAmount("");
       onChanged();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Invite failed");
+      setError(err instanceof Error ? err.message : t("Invite failed"));
     }
   }
 
@@ -57,43 +59,43 @@ export function MembersPanel({
 
   return (
     <div className="panel p-5">
-      <h2 className="display text-2xl">Members</h2>
+      <h2 className="display text-2xl">{t("Members")}</h2>
       <p className="muted mt-1 text-sm">
-        Guests (name only) are counted in the split but cannot log in. Use Export PDF to share their sheet.
+        {t("Guests (name only) are counted in the split but cannot log in. Use Export PDF to share their sheet.")}
       </p>
       {isOwner && (
         <form onSubmit={invite} className="mt-4 space-y-2">
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <input
               className="field"
-              placeholder="Name (required for guests)"
+              placeholder={t("Name (required for guests)")}
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
             <input
               className="field"
               type="email"
-              placeholder="Email (if registered)"
+              placeholder={t("Email (if registered)")}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
           </div>
           <div className="flex flex-col gap-2 sm:flex-row">
             <select className="field sm:w-40" value={role} onChange={(e) => setRole(e.target.value)}>
-              <option value="EDITOR">Editor</option>
-              <option value="VIEWER">Viewer</option>
+              <option value="EDITOR">{t("Editor")}</option>
+              <option value="VIEWER">{t("Viewer")}</option>
             </select>
             <input
               className="field sm:w-36"
               type="number"
               min="0"
               step="0.01"
-              placeholder="Advance"
+              placeholder={t("Advance")}
               value={advanceAmount}
               onChange={(e) => setAdvanceAmount(e.target.value)}
             />
             <button className="btn btn-primary btn-sm" type="submit">
-              Add member
+              {t("Add member")}
             </button>
           </div>
         </form>
@@ -108,16 +110,16 @@ export function MembersPanel({
             <div>
               <div className="font-medium">{m.name}</div>
               <div className="muted text-xs">
-                {m.email || "No email"} · {m.registered ? "Registered" : "Guest (no login)"}
+                {m.email || t("No email")} · {m.registered ? t("Registered") : t("Guest (no login)")}
               </div>
             </div>
             <div className="flex items-center gap-2">
               <span className="rounded-full bg-[var(--accent-soft)] px-2 py-1 text-xs font-semibold text-[var(--accent)]">
-                {m.role}
+                {t(m.role)}
               </span>
               {isOwner && m.role !== "OWNER" && (
                 <button type="button" className="btn btn-danger btn-sm" onClick={() => remove(m.id)}>
-                  Remove
+                  {t("Remove")}
                 </button>
               )}
             </div>

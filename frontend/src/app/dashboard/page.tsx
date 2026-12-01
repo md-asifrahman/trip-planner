@@ -8,16 +8,17 @@ import { RequireAuth } from "@/components/RequireAuth";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { fetchDefaultCurrency } from "@/lib/app-defaults";
-import { COVER_PRESETS } from "@/lib/travel";
+import { toBnDigits, useLanguage, useT } from "@/lib/i18n";
+import { COVER_PRESETS, locateDestination } from "@/lib/travel";
 import type { TripSummary } from "@/lib/types";
 
-function countdown(start?: string | null) {
-  if (!start) return "Dates TBD";
+function countdown(start: string | null | undefined, t: ReturnType<typeof useT>) {
+  if (!start) return t("Dates TBD");
   const days = differenceInCalendarDays(parseISO(start), new Date());
-  if (days > 1) return `${days} days to go`;
-  if (days === 1) return "Tomorrow";
-  if (days === 0) return "Starts today";
-  return "In progress / past";
+  if (days > 1) return t("{days} days to go", { days });
+  if (days === 1) return t("Tomorrow");
+  if (days === 0) return t("Starts today");
+  return t("In progress / past");
 }
 
 type TripFilter =
@@ -29,15 +30,29 @@ type TripFilter =
   | "cancelled"
   | "postponed";
 
-const TRIP_FILTERS: { id: TripFilter; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "ongoing", label: "Ongoing" },
-  { id: "upcoming", label: "Upcoming" },
-  { id: "expired", label: "Expired" },
-  { id: "finished", label: "Finished" },
-  { id: "cancelled", label: "Cancelled" },
-  { id: "postponed", label: "Postponed" },
+const TRIP_FILTERS: { id: TripFilter; label: string; empty: string }[] = [
+  { id: "all", label: "All", empty: "No trips" },
+  { id: "ongoing", label: "Ongoing", empty: "No ongoing trips" },
+  { id: "upcoming", label: "Upcoming", empty: "No upcoming trips" },
+  { id: "expired", label: "Expired", empty: "No expired trips" },
+  { id: "finished", label: "Finished", empty: "No finished trips" },
+  { id: "cancelled", label: "Cancelled", empty: "No cancelled trips" },
+  { id: "postponed", label: "Postponed", empty: "No postponed trips" },
 ];
+
+/** Display labels for server enums; unknown values are shown as-is. */
+const STATUS_LABELS: Record<string, string> = {
+  ACTIVE: "Active",
+  FINISHED: "Finished",
+  CANCELLED: "Cancelled",
+  POSTPONED: "Postponed",
+};
+
+const ROLE_LABELS: Record<string, string> = {
+  OWNER: "Owner",
+  EDITOR: "Editor",
+  VIEWER: "Viewer",
+};
 
 function startOfToday() {
   const d = new Date();
@@ -92,11 +107,14 @@ export default function DashboardPage() {
 function DashboardInner() {
   const token = useAuth((s) => s.token);
   const user = useAuth((s) => s.user);
+  const t = useT();
+  const { lang } = useLanguage();
   const [trips, setTrips] = useState<TripSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<TripFilter>("all");
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
+  const [creating, setCreating] = useState(false);
   const [form, setForm] = useState({
     title: "",
     startDate: "",
@@ -245,7 +263,7 @@ function DashboardInner() {
   }
 
   function roleLabel(role: string) {
-    return role === "VIEWER" ? "Viewer" : "Editor";
+    return role === "VIEWER" ? t("Viewer") : t("Editor");
   }
 
   function openModal() {
@@ -263,7 +281,7 @@ function DashboardInner() {
 
   async function createTrip(e: FormEvent) {
     e.preventDefault();
-    if (!token || !user) return;
+    if (!token || !user || creating) return;
     setError("");
 
     const cleanDestinations = destinations.map((d) => d.trim()).filter(Boolean);
@@ -308,7 +326,10 @@ function DashboardInner() {
 
     const ownerAdvanceAmount = parseAmount(form.myAdvance);
 
+    setCreating(true);
     try {
+      // Saving where the trip is lets it show up on the district map.
+      const center = await locateDestination(cleanDestinations[0]);
       const trip = await api<{ id: string }>(
         "/api/trips",
         {
@@ -322,6 +343,8 @@ function DashboardInner() {
             baseCurrency: form.baseCurrency,
             budgetLimit: form.budgetLimit ? Number(form.budgetLimit) : null,
             coverUrl: cover,
+            centerLat: center?.lat ?? null,
+            centerLng: center?.lng ?? null,
             ownerAdvanceAmount,
             members: payloadMembers,
           }),
@@ -332,6 +355,8 @@ function DashboardInner() {
       window.location.href = `/trips/${trip.id}`;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create trip");
+    } finally {
+      setCreating(false);
     }
   }
 
@@ -341,23 +366,23 @@ function DashboardInner() {
       <main className="mx-auto max-w-6xl px-4 py-8">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="display text-4xl sm:text-5xl">Your trips</h1>
-            <p className="muted mt-2">Map routes, budgets, packing — all in one place.</p>
+            <h1 className="display text-4xl sm:text-5xl">{t("Your trips")}</h1>
+            <p className="muted mt-2">{t("Map routes, budgets, packing — all in one place.")}</p>
           </div>
           {!user?.frozen && (
             <button type="button" className="btn btn-primary" onClick={openModal}>
-              New trip
+              {t("New trip")}
             </button>
           )}
         </div>
 
         {user?.frozen && (
           <div className="mb-5 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm">
-            Your account is frozen. You can view trips but cannot create or edit anything.
+            {t("Your account is frozen. You can view trips but cannot create or edit anything.")}
           </div>
         )}
 
-        {error && !open && <p className="mb-4 text-sm text-red-600">{error}</p>}
+        {error && !open && <p className="mb-4 text-sm text-red-600">{t(error)}</p>}
 
         {trips.length > 0 && (
           <div className="mb-5 flex gap-2 overflow-x-auto pb-1">
@@ -368,9 +393,9 @@ function DashboardInner() {
                 className={`btn btn-tab ${filter === f.id ? "btn-tab-active" : ""}`}
                 onClick={() => setFilter(f.id)}
               >
-                {f.label}
+                {t(f.label)}
                 <span className={`ml-1 tabular-nums ${filter === f.id ? "opacity-90" : "muted"}`}>
-                  {filterCounts[f.id]}
+                  {lang === "bn" ? toBnDigits(filterCounts[f.id]) : filterCounts[f.id]}
                 </span>
               </button>
             ))}
@@ -378,19 +403,21 @@ function DashboardInner() {
         )}
 
         {loading ? (
-          <p className="muted">Loading trips…</p>
+          <p className="muted">{t("Loading trips…")}</p>
         ) : trips.length === 0 ? (
           <div className="panel animate-fade-up p-10 text-center">
-            <h2 className="display text-2xl">No trips yet</h2>
-            <p className="muted mt-2">Create your first adventure and invite friends.</p>
+            <h2 className="display text-2xl">{t("No trips yet")}</h2>
+            <p className="muted mt-2">{t("Create your first adventure and invite friends.")}</p>
             <button type="button" className="btn btn-accent mt-6" onClick={openModal}>
-              Plan a trip
+              {t("Plan a trip")}
             </button>
           </div>
         ) : filteredTrips.length === 0 ? (
           <div className="panel animate-fade-up p-8 text-center">
-            <h2 className="display text-xl">No {filter} trips</h2>
-            <p className="muted mt-2 text-sm">Try another filter or plan a new trip.</p>
+            <h2 className="display text-xl">
+              {t(TRIP_FILTERS.find((f) => f.id === filter)?.empty ?? "No trips")}
+            </h2>
+            <p className="muted mt-2 text-sm">{t("Try another filter or plan a new trip.")}</p>
           </div>
         ) : (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -412,14 +439,18 @@ function DashboardInner() {
                     <h2 className="display text-xl">{trip.title}</h2>
                     {lifecycleStatus(trip) !== "ACTIVE" && (
                       <span className="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--accent)]">
-                        {lifecycleStatus(trip)}
+                        {STATUS_LABELS[lifecycleStatus(trip)]
+                          ? t(STATUS_LABELS[lifecycleStatus(trip)])
+                          : lifecycleStatus(trip)}
                       </span>
                     )}
                   </div>
                   <p className="muted mt-1 line-clamp-2 text-sm">{trip.destination}</p>
                   <div className="mt-3 flex items-center justify-between text-xs font-semibold uppercase tracking-wide">
-                    <span className="text-[var(--brand-deep)]">{countdown(trip.startDate)}</span>
-                    <span className="rounded-full bg-[var(--accent-soft)] px-2 py-1 text-[var(--accent)]">{trip.role}</span>
+                    <span className="text-[var(--brand-deep)]">{countdown(trip.startDate, t)}</span>
+                    <span className="rounded-full bg-[var(--accent-soft)] px-2 py-1 text-[var(--accent)]">
+                      {ROLE_LABELS[trip.role] ? t(ROLE_LABELS[trip.role]) : trip.role}
+                    </span>
                   </div>
                 </div>
               </Link>
@@ -438,25 +469,25 @@ function DashboardInner() {
             onClick={(e) => e.stopPropagation()}
             onSubmit={createTrip}
           >
-            <h2 className="display text-2xl">New trip</h2>
-            {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
+            <h2 className="display text-2xl">{t("New trip")}</h2>
+            {error && <p className="mt-3 text-sm text-red-600">{t(error)}</p>}
 
-            <label className="label mt-4">Title</label>
+            <label className="label mt-4">{t("Title")}</label>
             <input
               className="field"
               required
               value={form.title}
               onChange={(e) => setForm({ ...form, title: e.target.value })}
-              placeholder="Tokyo spring break"
+              placeholder={t("Cox's Bazar beach weekend")}
             />
 
             <div className="mt-3 flex items-center justify-between gap-2">
-              <label className="label mb-0">Destination</label>
+              <label className="label mb-0">{t("Destination")}</label>
               <button
                 type="button"
                 className="btn btn-soft btn-icon btn-sm"
-                title="Add more destination"
-                aria-label="Add more destination"
+                title={t("Add more destination")}
+                aria-label={t("Add more destination")}
                 onClick={() => setDestinations((d) => [...d, ""])}
               >
                 +
@@ -474,13 +505,13 @@ function DashboardInner() {
                       next[i] = e.target.value;
                       setDestinations(next);
                     }}
-                    placeholder={i === 0 ? "Tokyo, Japan" : "Another city or place"}
+                    placeholder={i === 0 ? t("Cox's Bazar, Bangladesh") : t("Another city or place")}
                   />
                   {destinations.length > 1 && (
                     <button
                       type="button"
                       className="btn btn-danger btn-icon"
-                      title="Remove destination"
+                      title={t("Remove destination")}
                       onClick={() => setDestinations((d) => d.filter((_, idx) => idx !== i))}
                     >
                       ×
@@ -492,7 +523,7 @@ function DashboardInner() {
 
             <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="label">Start</label>
+                <label className="label">{t("Start")}</label>
                 <input
                   className="field"
                   type="date"
@@ -501,7 +532,7 @@ function DashboardInner() {
                 />
               </div>
               <div>
-                <label className="label">End</label>
+                <label className="label">{t("End")}</label>
                 <input
                   className="field"
                   type="date"
@@ -512,7 +543,7 @@ function DashboardInner() {
             </div>
             <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="label">Currency</label>
+                <label className="label">{t("Currency")}</label>
                 <input
                   className="field"
                   value={form.baseCurrency}
@@ -520,7 +551,7 @@ function DashboardInner() {
                 />
               </div>
               <div>
-                <label className="label">Budget limit</label>
+                <label className="label">{t("Budget limit")}</label>
                 <input
                   className="field"
                   type="number"
@@ -531,33 +562,35 @@ function DashboardInner() {
               </div>
             </div>
 
-            <label className="label mt-3">Your advance (optional)</label>
+            <label className="label mt-3">{t("Your advance (optional)")}</label>
             <input
               className="field"
               type="number"
               min="0"
               step="0.01"
-              placeholder="Money you already paid"
+              placeholder={t("Money you already paid")}
               value={form.myAdvance}
               onChange={(e) => setForm({ ...form, myAdvance: e.target.value })}
             />
-            <p className="muted mt-1 text-xs">Saved as a Budget expense (category: Advance) and used in settlement.</p>
+            <p className="muted mt-1 text-xs">
+              {t("Saved as a Budget expense (category: Advance) and used in settlement.")}
+            </p>
 
             <div className="mt-5">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="font-semibold">Members</h3>
+                <h3 className="font-semibold">{t("Members")}</h3>
                 <button
                   type="button"
                   className="btn btn-soft btn-icon btn-sm"
-                  title="Add member"
-                  aria-label="Add member"
+                  title={t("Add member")}
+                  aria-label={t("Add member")}
                   onClick={openAddMemberModal}
                 >
                   +
                 </button>
               </div>
               <p className="muted mt-1 text-xs">
-                Optional. Use + to add people. Each member&apos;s advance also becomes a Budget expense.
+                {t("Optional. Use + to add people. Each member's advance also becomes a Budget expense.")}
               </p>
             </div>
 
@@ -569,10 +602,10 @@ function DashboardInner() {
                     className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--line)] px-3 py-2.5"
                   >
                     <div className="min-w-0">
-                      <p className="truncate font-medium">{m.name || "Unnamed"}</p>
+                      <p className="truncate font-medium">{m.name || t("Unnamed")}</p>
                       <p className="muted truncate text-xs">
-                        {m.email || "Guest (no login)"} · {roleLabel(m.role)}
-                        {m.advanceAmount ? ` · advance ${m.advanceAmount}` : ""}
+                        {m.email || t("Guest (no login)")} · {roleLabel(m.role)}
+                        {m.advanceAmount ? ` · ${t("advance {amount}", { amount: m.advanceAmount })}` : ""}
                       </p>
                     </div>
                     <div className="flex shrink-0 gap-2">
@@ -581,29 +614,29 @@ function DashboardInner() {
                         className="btn btn-soft btn-sm"
                         onClick={() => editMember(i)}
                       >
-                        Edit
+                        {t("Edit")}
                       </button>
                       <button
                         type="button"
                         className="btn btn-danger btn-sm"
                         onClick={() => deleteMember(i)}
                       >
-                        Delete
+                        {t("Delete")}
                       </button>
                     </div>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="muted mt-3 text-sm">No members added yet.</p>
+              <p className="muted mt-3 text-sm">{t("No members added yet.")}</p>
             )}
 
             <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <button type="button" className="btn btn-ghost w-full sm:w-auto" onClick={closeModal}>
-                Cancel
+                {t("Cancel")}
               </button>
-              <button type="submit" className="btn btn-primary w-full sm:w-auto">
-                Create
+              <button type="submit" className="btn btn-primary w-full sm:w-auto" disabled={creating}>
+                {creating ? t("Creating…") : t("Create")}
               </button>
             </div>
           </form>
@@ -622,17 +655,17 @@ function DashboardInner() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="display text-xl">
-                  {editingMemberIndex != null ? "Edit member" : "Add member"}
+                  {editingMemberIndex != null ? t("Edit member") : t("Add member")}
                 </h3>
                 <p className="muted mt-1 text-xs">
-                  Add as many as you need — the form clears after each save.
+                  {t("Add as many as you need — the form clears after each save.")}
                 </p>
               </div>
               <button
                 type="button"
                 className="btn btn-ghost btn-icon btn-sm"
-                title="Close"
-                aria-label="Close member form"
+                title={t("Close")}
+                aria-label={t("Close member form")}
                 onClick={closeMemberModal}
               >
                 ×
@@ -641,10 +674,10 @@ function DashboardInner() {
 
             <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="label">Name</label>
+                <label className="label">{t("Name")}</label>
                 <input
                   className="field"
-                  placeholder="Required for guests"
+                  placeholder={t("Required for guests")}
                   value={memberDraft.name}
                   onChange={(e) => {
                     setMemberFormError("");
@@ -653,11 +686,11 @@ function DashboardInner() {
                 />
               </div>
               <div>
-                <label className="label">Email</label>
+                <label className="label">{t("Email")}</label>
                 <input
                   className="field"
                   type="email"
-                  placeholder="If registered, they can join"
+                  placeholder={t("If registered, they can join")}
                   value={memberDraft.email}
                   onChange={(e) => {
                     setMemberFormError("");
@@ -666,18 +699,18 @@ function DashboardInner() {
                 />
               </div>
               <div>
-                <label className="label">Role</label>
+                <label className="label">{t("Role")}</label>
                 <select
                   className="field"
                   value={memberDraft.role}
                   onChange={(e) => setMemberDraft((d) => ({ ...d, role: e.target.value }))}
                 >
-                  <option value="VIEWER">Viewer (if registered)</option>
-                  <option value="EDITOR">Editor (if registered)</option>
+                  <option value="VIEWER">{t("Viewer (if registered)")}</option>
+                  <option value="EDITOR">{t("Editor (if registered)")}</option>
                 </select>
               </div>
               <div>
-                <label className="label">Advance amount</label>
+                <label className="label">{t("Advance amount")}</label>
                 <input
                   className="field"
                   type="number"
@@ -690,14 +723,14 @@ function DashboardInner() {
               </div>
             </div>
 
-            {memberFormError && <p className="mt-3 text-sm text-red-600">{memberFormError}</p>}
+            {memberFormError && <p className="mt-3 text-sm text-red-600">{t(memberFormError)}</p>}
 
             <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <button type="button" className="btn btn-ghost w-full sm:w-auto" onClick={closeMemberModal}>
-                Done
+                {t("Done")}
               </button>
               <button type="button" className="btn btn-primary w-full sm:w-auto" onClick={confirmMember}>
-                {editingMemberIndex != null ? "Save member" : "Add member"}
+                {editingMemberIndex != null ? t("Save member") : t("Add member")}
               </button>
             </div>
           </div>

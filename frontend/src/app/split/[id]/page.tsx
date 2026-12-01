@@ -8,10 +8,12 @@ import { RequireAuth } from "@/components/RequireAuth";
 import { SplitEditor } from "@/components/SplitEditor";
 import { useAuth } from "@/lib/auth";
 import { getExpenseSplit, type SplitDraft } from "@/lib/expense-split";
+import { useT } from "@/lib/i18n";
 
 function SplitDetailInner() {
   const params = useParams<{ id: string }>();
   const { token } = useAuth();
+  const t = useT();
   const [initial, setInitial] = useState<SplitDraft | null>(null);
   const [error, setError] = useState("");
 
@@ -41,10 +43,11 @@ function SplitDetailInner() {
   if (error) {
     return (
       <div className="panel p-6">
-        <h1 className="display text-3xl">Split unavailable</h1>
-        <p className="muted mt-2">{error}</p>
+        <h1 className="display text-3xl">{t("Split unavailable")}</h1>
+        {/* The fallback message is stored in English and translated here; API messages pass through unchanged. */}
+        <p className="muted mt-2">{t(error)}</p>
         <Link href="/split" className="btn btn-primary mt-4">
-          Back to splits
+          {t("Back to splits")}
         </Link>
       </div>
     );

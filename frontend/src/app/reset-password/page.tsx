@@ -5,11 +5,13 @@ import { FormEvent, Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { checkPassword, isPasswordStrong, passwordScore } from "@/lib/password";
 import { checkResetToken, completePasswordReset } from "@/lib/password-reset";
+import { useT } from "@/lib/i18n";
 
 function ResetPasswordForm() {
   const params = useSearchParams();
   const token = params.get("token") ?? "";
   const router = useRouter();
+  const t = useT();
 
   // A missing token is already decided at render time; only a present one needs a server check.
   const [tokenState, setTokenState] = useState<"checking" | "valid" | "invalid">(
@@ -45,7 +47,7 @@ function ResetPasswordForm() {
     e.preventDefault();
     setError("");
     if (password !== confirm) {
-      setError("Passwords do not match");
+      setError(t("Passwords do not match"));
       return;
     }
     setLoading(true);
@@ -55,7 +57,7 @@ function ResetPasswordForm() {
       // The reset revoked every session, so there is nothing to sign in to automatically.
       setTimeout(() => router.push("/login"), 2000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not reset the password");
+      setError(err instanceof Error ? err.message : t("Could not reset the password"));
     } finally {
       setLoading(false);
     }
@@ -64,7 +66,7 @@ function ResetPasswordForm() {
   if (tokenState === "checking") {
     return (
       <div className="panel animate-fade-up p-6 text-center sm:p-8">
-        <p className="muted">Checking your link…</p>
+        <p className="muted">{t("Checking your link…")}</p>
       </div>
     );
   }
@@ -72,16 +74,17 @@ function ResetPasswordForm() {
   if (tokenState === "invalid") {
     return (
       <div className="panel animate-fade-up p-6 sm:p-8">
-        <h1 className="display text-3xl">Link expired</h1>
+        <h1 className="display text-3xl">{t("Link expired")}</h1>
         <p className="muted mt-3 text-sm">
-          This reset link is invalid, already used, or has expired. Reset links last 30 minutes and
-          work once.
+          {t(
+            "This reset link is invalid, already used, or has expired. Reset links last 30 minutes and work once."
+          )}
         </p>
         <Link href="/forgot-password" className="btn btn-primary mt-6 w-full">
-          Request a new link
+          {t("Request a new link")}
         </Link>
         <Link href="/login" className="btn btn-soft mt-2 w-full">
-          Back to sign in
+          {t("Back to sign in")}
         </Link>
       </div>
     );
@@ -90,12 +93,12 @@ function ResetPasswordForm() {
   if (done) {
     return (
       <div className="panel animate-fade-up p-6 sm:p-8">
-        <h1 className="display text-3xl">Password updated</h1>
+        <h1 className="display text-3xl">{t("Password updated")}</h1>
         <p className="muted mt-3 text-sm">
-          You&apos;ve been signed out everywhere for safety. Sign in with your new password.
+          {t("You've been signed out everywhere for safety. Sign in with your new password.")}
         </p>
         <Link href="/login" className="btn btn-primary mt-6 w-full">
-          Go to sign in
+          {t("Go to sign in")}
         </Link>
       </div>
     );
@@ -103,9 +106,9 @@ function ResetPasswordForm() {
 
   return (
     <form onSubmit={onSubmit} className="panel animate-fade-up p-6 sm:p-8">
-      <h1 className="display text-3xl">Choose a new password</h1>
+      <h1 className="display text-3xl">{t("Choose a new password")}</h1>
       <p className="muted mt-2 text-sm">
-        Signing in on other devices will be required again afterwards.
+        {t("Signing in on other devices will be required again afterwards.")}
       </p>
       {error && (
         <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">
@@ -113,7 +116,7 @@ function ResetPasswordForm() {
         </p>
       )}
 
-      <label className="label mt-5">New password</label>
+      <label className="label mt-5">{t("New password")}</label>
       <input
         className="field"
         type="password"
@@ -134,14 +137,14 @@ function ResetPasswordForm() {
         />
       </div>
       <ul className="mt-2 grid grid-cols-2 gap-1 text-xs muted">
-        <li className={checks.length ? "text-green-600" : ""}>10+ characters</li>
-        <li className={checks.upper ? "text-green-600" : ""}>Uppercase letter</li>
-        <li className={checks.lower ? "text-green-600" : ""}>Lowercase letter</li>
-        <li className={checks.digit ? "text-green-600" : ""}>Number</li>
-        <li className={checks.special ? "text-green-600" : ""}>Special character</li>
+        <li className={checks.length ? "text-green-600" : ""}>{t("10+ characters")}</li>
+        <li className={checks.upper ? "text-green-600" : ""}>{t("Uppercase letter")}</li>
+        <li className={checks.lower ? "text-green-600" : ""}>{t("Lowercase letter")}</li>
+        <li className={checks.digit ? "text-green-600" : ""}>{t("Number")}</li>
+        <li className={checks.special ? "text-green-600" : ""}>{t("Special character")}</li>
       </ul>
 
-      <label className="label mt-4">Confirm new password</label>
+      <label className="label mt-4">{t("Confirm new password")}</label>
       <input
         className="field"
         type="password"
@@ -154,11 +157,11 @@ function ResetPasswordForm() {
       />
 
       <button className="btn btn-primary mt-6 w-full" disabled={loading || !isPasswordStrong(password)}>
-        {loading ? "Updating…" : "Update password"}
+        {loading ? t("Updating…") : t("Update password")}
       </button>
       <p className="muted mt-4 text-center text-sm">
         <Link href="/login" className="font-semibold text-[var(--brand-deep)]">
-          Back to sign in
+          {t("Back to sign in")}
         </Link>
       </p>
     </form>
@@ -166,6 +169,7 @@ function ResetPasswordForm() {
 }
 
 export default function ResetPasswordPage() {
+  const t = useT();
   return (
     <div className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-4">
       <Link
@@ -178,7 +182,7 @@ export default function ResetPasswordPage() {
       <Suspense
         fallback={
           <div className="panel p-6 text-center sm:p-8">
-            <p className="muted">Loading…</p>
+            <p className="muted">{t("Loading…")}</p>
           </div>
         }
       >

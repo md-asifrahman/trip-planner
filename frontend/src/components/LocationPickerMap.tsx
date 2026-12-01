@@ -10,6 +10,7 @@ import {
 } from "react-leaflet";
 import L from "leaflet";
 import { reverseGeocode, searchPlaces } from "@/lib/travel";
+import { useT } from "@/lib/i18n";
 
 const icon = L.icon({
   iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
@@ -33,6 +34,7 @@ type Props = {
 };
 
 export function LocationPickerMap({ value, fallbackCenter, onPick }: Props) {
+  const t = useT();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Array<{ name: string; lat: number; lng: number }>>([]);
   const [searching, setSearching] = useState(false);
@@ -83,10 +85,10 @@ export function LocationPickerMap({ value, fallbackCenter, onPick }: Props) {
               runSearch();
             }
           }}
-          placeholder="Search on map…"
+          placeholder={t("Search on map…")}
         />
         <button type="button" className="btn btn-soft btn-sm" onClick={runSearch} disabled={searching}>
-          {searching ? "…" : "Search"}
+          {searching ? "…" : t("Search")}
         </button>
       </div>
 
@@ -107,7 +109,7 @@ export function LocationPickerMap({ value, fallbackCenter, onPick }: Props) {
       )}
 
       <p className="muted text-xs">
-        {resolving ? "Looking up address…" : "Click the map to drop a pin, or search above."}
+        {resolving ? t("Looking up address…") : t("Click the map to drop a pin, or search above.")}
       </p>
 
       <div className="h-56 w-full overflow-hidden rounded-2xl border border-[var(--line)] sm:h-64">

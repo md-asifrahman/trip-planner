@@ -7,6 +7,7 @@ import { Nav } from "@/components/Nav";
 import { RequireAuth } from "@/components/RequireAuth";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { useIntlLocale, useT } from "@/lib/i18n";
 import { checkPassword, isPasswordStrong, passwordScore } from "@/lib/password";
 import type { User } from "@/lib/types";
 
@@ -52,10 +53,10 @@ function resizeImageFile(file: File, maxSize = 256): Promise<string> {
   });
 }
 
-function formatJoined(iso?: string | null) {
+function formatJoined(iso?: string | null, locale?: string) {
   if (!iso) return "—";
   try {
-    return new Date(iso).toLocaleDateString(undefined, {
+    return new Date(iso).toLocaleDateString(locale, {
       year: "numeric",
       month: "long",
       day: "numeric",
@@ -91,6 +92,8 @@ function ProfileInner() {
   const changePasswordRequest = useAuth((s) => s.changePassword);
   const linkGoogleRequest = useAuth((s) => s.linkGoogle);
   const unlinkGoogleRequest = useAuth((s) => s.unlinkGoogle);
+  const t = useT();
+  const intlLocale = useIntlLocale();
 
   const [profile, setProfile] = useState<User | null>(sessionUser);
   const [name, setName] = useState(sessionUser?.name || "");
@@ -100,6 +103,8 @@ function ProfileInner() {
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  // Read through a ref so switching language does not refetch the profile and discard edits.
+  const tRef = useRef(t);
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -120,6 +125,10 @@ function ProfileInner() {
   const googleLinked = profile?.googleLinked ?? false;
 
   useEffect(() => {
+    tRef.current = t;
+  });
+
+  useEffect(() => {
     let cancelled = false;
     async function load() {
       if (!token) return;
@@ -133,7 +142,7 @@ function ProfileInner() {
         setSession(token, me);
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Could not load profile");
+          setError(err instanceof Error ? err.message : tRef.current("Could not load profile"));
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -148,7 +157,7 @@ function ProfileInner() {
   async function onPickPhoto(file: File | null) {
     if (!file) return;
     if (!file.type.startsWith("image/")) {
-      setError("Please choose an image file");
+      setError(t("Please choose an image file"));
       return;
     }
     try {
@@ -156,7 +165,7 @@ function ProfileInner() {
       setError("");
       setSaved(false);
     } catch {
-      setError("Could not process that image");
+      setError(t("Could not process that image"));
     }
   }
 
@@ -173,7 +182,7 @@ function ProfileInner() {
       setProfile(updated);
       setSaved(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save profile");
+      setError(err instanceof Error ? err.message : t("Could not save profile"));
     } finally {
       setSaving(false);
     }
@@ -184,7 +193,7 @@ function ProfileInner() {
     if (!token) return;
     if (!isPasswordStrong(newPassword)) {
       setPasswordError(
-        "Password must be at least 10 characters with upper, lower, number, and special character."
+        t("Password must be at least 10 characters with upper, lower, number, and special character.")
       );
       setPasswordSaved(false);
       return;
@@ -203,7 +212,7 @@ function ProfileInner() {
       setNewPassword("");
       setPasswordSaved(true);
     } catch (err) {
-      setPasswordError(err instanceof Error ? err.message : "Could not change password");
+      setPasswordError(err instanceof Error ? err.message : t("Could not change password"));
     } finally {
       setPasswordSaving(false);
     }
@@ -220,9 +229,9 @@ function ProfileInner() {
       });
       setProfile(updated);
       setLinkPassword("");
-      setLinkMessage("Google sign-in connected.");
+      setLinkMessage(t("Google sign-in connected."));
     } catch (err) {
-      setLinkError(err instanceof Error ? err.message : "Could not connect Google");
+      setLinkError(err instanceof Error ? err.message : t("Could not connect Google"));
     } finally {
       setLinkBusy(false);
     }
@@ -236,9 +245,9 @@ function ProfileInner() {
       const updated = await unlinkGoogleRequest(linkPassword);
       setProfile(updated);
       setLinkPassword("");
-      setLinkMessage("Google sign-in disconnected.");
+      setLinkMessage(t("Google sign-in disconnected."));
     } catch (err) {
-      setLinkError(err instanceof Error ? err.message : "Could not disconnect Google");
+      setLinkError(err instanceof Error ? err.message : t("Could not disconnect Google"));
     } finally {
       setLinkBusy(false);
     }
@@ -256,33 +265,33 @@ function ProfileInner() {
           <div>
             <p className="muted text-sm">
               <Link href="/dashboard" className="hover:text-[var(--brand-deep)]">
-                ← Back to trips
+                {t("← Back to trips")}
               </Link>
             </p>
-            <h1 className="display mt-2 text-4xl">Profile</h1>
-            <p className="muted mt-1">Update your name, photo, and password.</p>
+            <h1 className="display mt-2 text-4xl">{t("Profile")}</h1>
+            <p className="muted mt-1">{t("Update your name, photo, and password.")}</p>
           </div>
         </div>
 
         {profile?.frozen && (
           <div className="mb-5 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm">
-            Your account is frozen. Profile changes are disabled.
+            {t("Your account is frozen. Profile changes are disabled.")}
           </div>
         )}
 
         {loading ? (
-          <p className="muted">Loading profile…</p>
+          <p className="muted">{t("Loading profile…")}</p>
         ) : !profile ? (
-          <p className="text-sm text-red-600">{error || "Profile unavailable"}</p>
+          <p className="text-sm text-red-600">{error || t("Profile unavailable")}</p>
         ) : (
           <div className="space-y-6">
             <form className="panel space-y-8 p-5 sm:p-8" onSubmit={save}>
               <section>
-                <h2 className="font-semibold">Photo & name</h2>
+                <h2 className="font-semibold">{t("Photo & name")}</h2>
                 <p className="muted mt-1 text-sm">
                   {profile.frozen
-                    ? "Editing is disabled while your account is frozen."
-                    : "These fields update your public profile details."}
+                    ? t("Editing is disabled while your account is frozen.")
+                    : t("These fields update your public profile details.")}
                 </p>
 
                 <div className="mt-5 flex flex-col gap-5 sm:flex-row sm:items-start">
@@ -296,7 +305,7 @@ function ProfileInner() {
                   </div>
 
                   <div className="min-w-0 flex-1">
-                    <label className="label">Display name</label>
+                    <label className="label">{t("Display name")}</label>
                     <input
                       className="field"
                       required
@@ -328,7 +337,7 @@ function ProfileInner() {
                         className="btn btn-soft btn-sm"
                         onClick={() => fileRef.current?.click()}
                       >
-                        Change photo
+                        {t("Change photo")}
                       </button>
                       {avatarPreview && (
                         <button
@@ -339,7 +348,7 @@ function ProfileInner() {
                             setSaved(false);
                           }}
                         >
-                          Remove
+                          {t("Remove")}
                         </button>
                       )}
                     </div>
@@ -348,52 +357,53 @@ function ProfileInner() {
                       className="btn btn-primary btn-sm ml-auto"
                       disabled={saving || !dirty}
                     >
-                      {saving ? "Saving…" : "Save"}
+                      {saving ? t("Saving…") : t("Save")}
                     </button>
                   </div>
                 )}
 
                 {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
                 {saved && !dirty && (
-                  <p className="mt-3 text-sm text-[var(--brand-deep)]">Profile saved.</p>
+                  <p className="mt-3 text-sm text-[var(--brand-deep)]">{t("Profile saved.")}</p>
                 )}
               </section>
 
               <section className="border-t border-[var(--line)] pt-6">
-                <h2 className="font-semibold">Account details</h2>
-                <p className="muted mt-1 text-sm">Read-only information for your account.</p>
+                <h2 className="font-semibold">{t("Account details")}</h2>
+                <p className="muted mt-1 text-sm">{t("Read-only information for your account.")}</p>
                 <dl className="mt-4 grid gap-4 sm:grid-cols-2">
                   <div className="rounded-2xl border border-[var(--line)] bg-[var(--bg-inset)] px-4 py-3">
-                    <dt className="label mb-1">Email</dt>
+                    <dt className="label mb-1">{t("Email")}</dt>
                     <dd className="break-all font-medium">{profile.email}</dd>
                   </div>
                   <div className="rounded-2xl border border-[var(--line)] bg-[var(--bg-inset)] px-4 py-3">
-                    <dt className="label mb-1">Sign-in method</dt>
-                    <dd className="font-medium">{providerLabel(profile.authProvider)}</dd>
+                    <dt className="label mb-1">{t("Sign-in method")}</dt>
+                    <dd className="font-medium">{t(providerLabel(profile.authProvider))}</dd>
                   </div>
                   <div className="rounded-2xl border border-[var(--line)] bg-[var(--bg-inset)] px-4 py-3">
-                    <dt className="label mb-1">Member since</dt>
-                    <dd className="font-medium">{formatJoined(profile.createdAt)}</dd>
+                    <dt className="label mb-1">{t("Member since")}</dt>
+                    <dd className="font-medium">{formatJoined(profile.createdAt, intlLocale)}</dd>
                   </div>
                 </dl>
               </section>
             </form>
 
             <section className="panel p-5 sm:p-8">
-              <h2 className="font-semibold">{hasPassword ? "Change password" : "Set a password"}</h2>
+              <h2 className="font-semibold">{hasPassword ? t("Change password") : t("Set a password")}</h2>
               {!hasPassword && (
                 <p className="muted mt-2 text-sm">
-                  This account signs in with Google. Adding a password gives you a second way in
-                  and lets you disconnect Google later.
+                  {t(
+                    "This account signs in with Google. Adding a password gives you a second way in and lets you disconnect Google later."
+                  )}
                 </p>
               )}
               {profile.frozen ? (
-                <p className="muted mt-2 text-sm">Password changes are disabled while your account is frozen.</p>
+                <p className="muted mt-2 text-sm">{t("Password changes are disabled while your account is frozen.")}</p>
               ) : (
                 <form className="mt-4 space-y-4" onSubmit={changePassword} autoComplete="off">
                   {hasPassword && (
                     <div>
-                      <label className="label">Current password</label>
+                      <label className="label">{t("Current password")}</label>
                       <input
                         className="field"
                         type="password"
@@ -409,7 +419,7 @@ function ProfileInner() {
                     </div>
                   )}
                   <div>
-                    <label className="label">New password</label>
+                    <label className="label">{t("New password")}</label>
                     <input
                       className="field"
                       type="password"
@@ -433,18 +443,18 @@ function ProfileInner() {
                       />
                     </div>
                     <ul className="mt-2 grid grid-cols-2 gap-1 text-xs muted">
-                      <li className={passwordChecks.length ? "text-green-600" : ""}>10+ characters</li>
-                      <li className={passwordChecks.upper ? "text-green-600" : ""}>Uppercase letter</li>
-                      <li className={passwordChecks.lower ? "text-green-600" : ""}>Lowercase letter</li>
-                      <li className={passwordChecks.digit ? "text-green-600" : ""}>Number</li>
-                      <li className={passwordChecks.special ? "text-green-600" : ""}>Special character</li>
+                      <li className={passwordChecks.length ? "text-green-600" : ""}>{t("10+ characters")}</li>
+                      <li className={passwordChecks.upper ? "text-green-600" : ""}>{t("Uppercase letter")}</li>
+                      <li className={passwordChecks.lower ? "text-green-600" : ""}>{t("Lowercase letter")}</li>
+                      <li className={passwordChecks.digit ? "text-green-600" : ""}>{t("Number")}</li>
+                      <li className={passwordChecks.special ? "text-green-600" : ""}>{t("Special character")}</li>
                     </ul>
                   </div>
 
                   {passwordError && <p className="text-sm text-red-600">{passwordError}</p>}
                   {passwordSaved && (
                     <p className="text-sm text-[var(--brand-deep)]">
-                      Password updated. Other devices have been signed out.
+                      {t("Password updated. Other devices have been signed out.")}
                     </p>
                   )}
 
@@ -459,10 +469,10 @@ function ProfileInner() {
                       }
                     >
                       {passwordSaving
-                        ? "Saving…"
+                        ? t("Saving…")
                         : hasPassword
-                          ? "Update password"
-                          : "Set password"}
+                          ? t("Update password")
+                          : t("Set password")}
                     </button>
                   </div>
                 </form>
@@ -470,20 +480,20 @@ function ProfileInner() {
             </section>
 
             <section className="panel p-5 sm:p-8">
-              <h2 className="font-semibold">Google sign-in</h2>
+              <h2 className="font-semibold">{t("Google sign-in")}</h2>
               {profile.frozen ? (
                 <p className="muted mt-2 text-sm">
-                  Sign-in methods cannot be changed while your account is frozen.
+                  {t("Sign-in methods cannot be changed while your account is frozen.")}
                 </p>
               ) : googleLinked ? (
                 <div className="mt-3 space-y-4">
                   <p className="muted text-sm">
-                    Google sign-in is connected to this account.
+                    {t("Google sign-in is connected to this account.")}
                   </p>
                   {hasPassword ? (
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
                       <div className="flex-1">
-                        <label className="label">Confirm your password to disconnect</label>
+                        <label className="label">{t("Confirm your password to disconnect")}</label>
                         <input
                           className="field"
                           type="password"
@@ -499,24 +509,25 @@ function ProfileInner() {
                         disabled={linkBusy || !linkPassword}
                         onClick={disconnectGoogle}
                       >
-                        {linkBusy ? "Working…" : "Disconnect"}
+                        {linkBusy ? t("Working…") : t("Disconnect")}
                       </button>
                     </div>
                   ) : (
                     <p className="muted text-sm">
-                      Set a password first — Google is currently your only way to sign in.
+                      {t("Set a password first — Google is currently your only way to sign in.")}
                     </p>
                   )}
                 </div>
               ) : (
                 <div className="mt-3 space-y-3">
                   <p className="muted text-sm">
-                    Connect Google to sign in with one tap. For your security we ask for your
-                    password before linking a new sign-in method.
+                    {t(
+                      "Connect Google to sign in with one tap. For your security we ask for your password before linking a new sign-in method."
+                    )}
                   </p>
                   {hasPassword && (
                     <div>
-                      <label className="label">Your password</label>
+                      <label className="label">{t("Your password")}</label>
                       <input
                         className="field"
                         type="password"

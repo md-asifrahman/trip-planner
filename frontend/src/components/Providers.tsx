@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth";
+import { LanguageProvider, type Lang } from "@/lib/i18n";
 
 type ThemeContextValue = {
   dark: boolean;
@@ -17,7 +18,13 @@ export function useTheme() {
   return useContext(ThemeContext);
 }
 
-export function Providers({ children }: { children: React.ReactNode }) {
+export function Providers({
+  initialLang,
+  children,
+}: {
+  initialLang: Lang;
+  children: React.ReactNode;
+}) {
   const setHydrated = useAuth((s) => s.setHydrated);
   // The blocking script in the root layout has already applied the class, so the current theme is
   // read straight off the DOM instead of being set from an effect.
@@ -63,7 +70,11 @@ export function Providers({ children }: { children: React.ReactNode }) {
     (window as unknown as { __toggleTheme?: () => void }).__toggleTheme = toggleTheme;
   });
 
-  return <ThemeContext.Provider value={{ dark, toggleTheme }}>{children}</ThemeContext.Provider>;
+  return (
+    <ThemeContext.Provider value={{ dark, toggleTheme }}>
+      <LanguageProvider initialLang={initialLang}>{children}</LanguageProvider>
+    </ThemeContext.Provider>
+  );
 }
 
 export function toggleTheme() {

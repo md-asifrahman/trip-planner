@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { API_URL } from "@/lib/api";
+import { useLanguage, useT } from "@/lib/i18n";
 
 declare global {
   interface Window {
@@ -32,6 +33,10 @@ export function GoogleSignInButton({ onCredential, onError }: Props) {
   const btnRef = useRef<HTMLDivElement>(null);
   const onCredentialRef = useRef(onCredential);
   const onErrorRef = useRef(onError);
+  const t = useT();
+  const { lang } = useLanguage();
+  const tRef = useRef(t);
+  const langRef = useRef(lang);
   const [clientId, setClientId] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -39,6 +44,8 @@ export function GoogleSignInButton({ onCredential, onError }: Props) {
   useEffect(() => {
     onCredentialRef.current = onCredential;
     onErrorRef.current = onError;
+    tRef.current = t;
+    langRef.current = lang;
   });
 
   useEffect(() => {
@@ -79,14 +86,14 @@ export function GoogleSignInButton({ onCredential, onError }: Props) {
           client_id: clientId,
           callback: async (response: { credential?: string }) => {
             if (!response.credential) {
-              onErrorRef.current?.("Google sign-in returned no credential");
+              onErrorRef.current?.(tRef.current("Google sign-in returned no credential"));
               return;
             }
             try {
               await onCredentialRef.current(response.credential);
             } catch (err) {
               onErrorRef.current?.(
-                err instanceof Error ? err.message : "Google sign-in failed"
+                err instanceof Error ? err.message : tRef.current("Google sign-in failed")
               );
             }
           },
@@ -100,6 +107,8 @@ export function GoogleSignInButton({ onCredential, onError }: Props) {
           shape: "pill",
           width: Math.min(320, Math.max(240, mount.parentElement?.clientWidth || 320)),
           text: "continue_with",
+          // Google draws its own label; without a locale it follows the browser language.
+          ...(langRef.current === "bn" ? { locale: "bn" } : {}),
         });
 
         if (!cancelled) setReady(true);
@@ -107,7 +116,7 @@ export function GoogleSignInButton({ onCredential, onError }: Props) {
         if (!cancelled) {
           setFailed(true);
           onErrorRef.current?.(
-            "Could not load Google sign-in. Check that accounts.google.com is reachable."
+            tRef.current("Could not load Google sign-in. Check that accounts.google.com is reachable.")
           );
         }
       }
@@ -124,7 +133,7 @@ export function GoogleSignInButton({ onCredential, onError }: Props) {
     <div className="mt-5">
       <div className="mb-4 flex items-center gap-3 text-xs muted">
         <div className="h-px flex-1 bg-[var(--line)]" />
-        <span>or</span>
+        <span>{t("or")}</span>
         <div className="h-px flex-1 bg-[var(--line)]" />
       </div>
       <div className="flex min-h-10 justify-center">
@@ -132,7 +141,7 @@ export function GoogleSignInButton({ onCredential, onError }: Props) {
         <div ref={btnRef} />
       </div>
       {clientId && !ready && !failed && (
-        <p className="muted mt-2 text-center text-xs">Loading Google…</p>
+        <p className="muted mt-2 text-center text-xs">{t("Loading Google…")}</p>
       )}
     </div>
   );

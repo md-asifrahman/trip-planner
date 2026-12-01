@@ -25,6 +25,9 @@ public class TripDtos {
             boolean locked
     ) {}
 
+    /** A located itinerary stop, reduced to what the district map needs. */
+    public record TripStop(String tripId, double lat, double lng) {}
+
     public record TripDetail(
             String id,
             String title,

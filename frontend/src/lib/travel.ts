@@ -1,8 +1,9 @@
-export async function searchPlaces(query: string) {
+export async function searchPlaces(query: string, signal?: AbortSignal) {
   if (!query.trim()) return [];
   const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=6`;
   const res = await fetch(url, {
     headers: { Accept: "application/json" },
+    signal,
   });
   if (!res.ok) return [];
   const data = await res.json();
@@ -11,6 +12,19 @@ export async function searchPlaces(query: string) {
     lat: parseFloat(p.lat),
     lng: parseFloat(p.lon),
   }));
+}
+
+/**
+ * Best-effort coordinates for a destination name, so a new trip can be placed on the district
+ * map. Gives up quietly: a slow or failed lookup must never block creating the trip.
+ */
+export async function locateDestination(name: string): Promise<{ lat: number; lng: number } | null> {
+  try {
+    const [first] = await searchPlaces(name, AbortSignal.timeout(4000));
+    return first ? { lat: first.lat, lng: first.lng } : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function reverseGeocode(lat: number, lng: number) {
@@ -31,7 +45,7 @@ export async function fetchWeather(lat: number, lng: number) {
 }
 
 export function weatherLabel(code: number) {
-  if (code === 0) return "Clear";
+  if (code === 0) return "Clear sky";
   if (code <= 3) return "Partly cloudy";
   if (code <= 48) return "Foggy";
   if (code <= 67) return "Rain";

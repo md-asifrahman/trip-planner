@@ -22,6 +22,12 @@ public class TripController {
         return tripService.listTrips(AuthUtils.currentUser());
     }
 
+    /** Located stops across all of the caller's trips, for the district map. */
+    @GetMapping("/stops")
+    public List<TripStop> stops() {
+        return tripService.listStops(AuthUtils.currentUser());
+    }
+
     @PostMapping
     public TripDetail create(@RequestBody CreateTripRequest request) {
         return tripService.createTrip(AuthUtils.currentUser(), request);

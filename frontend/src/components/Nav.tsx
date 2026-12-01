@@ -5,6 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { useTheme } from "@/components/Providers";
+import { LanguageToggle } from "@/components/LanguageToggle";
+import { useT } from "@/lib/i18n";
 
 function SunIcon() {
   return (
@@ -48,6 +50,19 @@ function UserGlyph() {
   );
 }
 
+function MenuIcon({ open }: { open: boolean }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d={open ? "M6 6l12 12M18 6 6 18" : "M4 7h16M4 12h16M4 17h16"}
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 function PinMark({ light }: { light?: boolean }) {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -64,9 +79,11 @@ function PinMark({ light }: { light?: boolean }) {
 export function Nav({ variant = "app" }: { variant?: "app" | "marketing" }) {
   const { user, logout, hydrated } = useAuth();
   const { dark, toggleTheme } = useTheme();
+  const t = useT();
   const pathname = usePathname();
   const router = useRouter();
   const [scrolled, setScrolled] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const isAuthPage = pathname === "/login" || pathname === "/register";
   const marketing = variant === "marketing" && !user;
 
@@ -80,6 +97,33 @@ export function Nav({ variant = "app" }: { variant?: "app" | "marketing" }) {
   }, [marketing]);
 
   if (isAuthPage) return null;
+
+  // Page links. On wide screens they sit in the bar; on phones they move into the menu.
+  const pageLinks: Array<{ href: string; label: string }> = user
+    ? [
+        { href: "/explore", label: "Where to go" },
+        { href: "/my-map", label: "My map" },
+        { href: "/dashboard", label: "Trips" },
+        { href: "/split", label: "Split" },
+        ...(user.superAdmin ? [{ href: "/admin", label: "Control Panel" }] : []),
+      ]
+    : marketing
+      ? [
+          { href: "/explore", label: "Where to go" },
+          { href: "/demo", label: "Demo" },
+        ]
+      : [
+          { href: "/explore", label: "Where to go" },
+          { href: "/demo", label: "Demo" },
+          { href: "/split", label: "Split" },
+          { href: "/draft", label: "Draft" },
+        ];
+
+  async function onLogout() {
+    setMenuOpen(false);
+    await logout();
+    router.push("/");
+  }
 
   return (
     <header
@@ -121,18 +165,11 @@ export function Nav({ variant = "app" }: { variant?: "app" | "marketing" }) {
 
         {marketing && (
           <nav className="hidden items-center gap-5 text-sm font-medium text-white/85 md:flex">
-            <a href="#features" className="transition hover:text-white">
-              Features
-            </a>
-            <a href="#how-it-works" className="transition hover:text-white">
-              How it works
-            </a>
-            <a href="#explore" className="transition hover:text-white">
-              Explore
-            </a>
-            <Link href="/demo" className="transition hover:text-white">
-              Demo
-            </Link>
+            {pageLinks.map((l) => (
+              <Link key={l.href} href={l.href} className="transition hover:text-white">
+                {t(l.label)}
+              </Link>
+            ))}
           </nav>
         )}
 
@@ -144,23 +181,19 @@ export function Nav({ variant = "app" }: { variant?: "app" | "marketing" }) {
             />
           ) : user ? (
             <>
-              <Link href="/dashboard" className="btn btn-ghost btn-sm">
-                Trips
-              </Link>
-              <Link href="/split" className="btn btn-ghost btn-sm">
-                Split
-              </Link>
-              {user.superAdmin && (
-                <Link href="/admin" className="btn btn-ghost btn-sm">
-                  Control Panel
-                </Link>
-              )}
+              <div className="hidden flex-wrap items-center gap-2 md:flex">
+                {pageLinks.map((l) => (
+                  <Link key={l.href} href={l.href} className="btn btn-ghost btn-sm">
+                    {t(l.label)}
+                  </Link>
+                ))}
+              </div>
 
               <Link
                 href="/profile"
                 className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border border-[var(--line)] bg-[var(--bg-elevated)] text-[var(--ink)] transition hover:border-[var(--brand)]"
-                title="Profile"
-                aria-label="Open profile"
+                title={t("Profile")}
+                aria-label={t("Open profile")}
               >
                 {user.avatarUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -170,57 +203,107 @@ export function Nav({ variant = "app" }: { variant?: "app" | "marketing" }) {
                 )}
               </Link>
 
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                onClick={async () => {
-                  await logout();
-                  router.push("/");
-                }}
-              >
-                Log out
+              <button type="button" className="btn btn-ghost btn-sm nav-wide-only" onClick={onLogout}>
+                {t("Log out")}
               </button>
             </>
           ) : (
             <>
               {!marketing && (
-                <>
-                  <Link href="/demo" className="btn btn-ghost btn-sm">
-                    Demo
-                  </Link>
-                  <Link href="/split" className="btn btn-ghost btn-sm">
-                    Split
-                  </Link>
-                  <Link href="/draft" className="btn btn-ghost btn-sm">
-                    Draft
-                  </Link>
-                </>
+                <div className="hidden flex-wrap items-center gap-2 md:flex">
+                  {pageLinks.map((l) => (
+                    <Link key={l.href} href={l.href} className="btn btn-ghost btn-sm">
+                      {t(l.label)}
+                    </Link>
+                  ))}
+                </div>
               )}
               <Link
                 href="/login"
                 className={marketing ? "btn btn-on-dark btn-sm" : "btn btn-ghost btn-sm"}
               >
-                Log in
+                {t("Log in")}
               </Link>
-              <Link href="/register" className="btn btn-primary btn-sm">
-                Get started
+              {/* On phones the landing hero carries the same call to action, so the nav stays one row. */}
+              <Link
+                href="/register"
+                className={marketing ? "btn btn-primary btn-sm nav-cta-wide" : "btn btn-primary btn-sm"}
+              >
+                {t("Get started")}
               </Link>
             </>
           )}
+
+          <LanguageToggle className={marketing ? "text-white hover:bg-white/10" : ""} />
 
           <button
             type="button"
             className={`btn btn-ghost btn-icon btn-sm ${marketing ? "text-white hover:bg-white/10" : ""}`}
             onClick={toggleTheme}
-            title={dark ? "Switch to light mode" : "Switch to dark mode"}
-            aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
-            // The server cannot know the saved theme; only this button's icon depends on it.
+            title={dark ? t("Switch to light mode") : t("Switch to dark mode")}
+            aria-label={dark ? t("Switch to light mode") : t("Switch to dark mode")}
+            // The server cannot know the saved theme, so the labels may differ on first render.
             suppressHydrationWarning
           >
-            {dark ? <SunIcon /> : <MoonIcon />}
+            {/* Both icons render on the server too; CSS on the pre-paint `dark` class picks one. */}
+            <span className="theme-icon-sun">
+              <SunIcon />
+            </span>
+            <span className="theme-icon-moon">
+              <MoonIcon />
+            </span>
           </button>
+
+          {/* A wrapper carries md:hidden, because .btn's own display rule outranks utilities. */}
+          <span className="md:hidden">
+            <button
+              type="button"
+              className={`btn btn-ghost btn-icon btn-sm ${marketing ? "text-white hover:bg-white/10" : ""}`}
+              onClick={() => setMenuOpen((v) => !v)}
+              aria-expanded={menuOpen}
+              aria-controls="nav-menu"
+              aria-label={menuOpen ? t("Close menu") : t("Open menu")}
+            >
+              <MenuIcon open={menuOpen} />
+            </button>
+          </span>
         </div>
       </div>
+
+      {menuOpen && (
+        <nav
+          id="nav-menu"
+          className="border-t border-[var(--line)] bg-[var(--bg-elevated)] px-4 py-2 text-[var(--ink)] shadow-lg md:hidden"
+        >
+          <ul className="mx-auto max-w-6xl">
+            {pageLinks.map((l) => (
+              <li key={l.href}>
+                <Link
+                  href={l.href}
+                  onClick={() => setMenuOpen(false)}
+                  aria-current={pathname === l.href ? "page" : undefined}
+                  className={`block rounded-lg px-3 py-2.5 font-medium hover:bg-[var(--bg-inset)] ${
+                    pathname === l.href ? "text-[var(--brand-deep)]" : ""
+                  }`}
+                >
+                  {t(l.label)}
+                </Link>
+              </li>
+            ))}
+            {user && (
+              <li className="mt-1 border-t border-[var(--line)] pt-1">
+                <button
+                  type="button"
+                  onClick={onLogout}
+                  className="block w-full rounded-lg px-3 py-2.5 text-left font-medium hover:bg-[var(--bg-inset)]"
+                >
+                  {t("Log out")}
+                </button>
+              </li>
+            )}
+          </ul>
+        </nav>
+      )}
     </header>
   );
 }

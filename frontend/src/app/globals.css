@@ -71,7 +71,7 @@ body {
     radial-gradient(800px 400px at 50% 100%, var(--glow-sea), transparent 45%),
     var(--bg);
   color: var(--ink);
-  font-family: var(--font-body), system-ui, sans-serif;
+  font-family: var(--font-body), var(--font-bengali), system-ui, sans-serif;
 }
 
 ::selection {
@@ -83,7 +83,7 @@ h1,
 h2,
 h3,
 .display {
-  font-family: var(--font-display), Georgia, serif;
+  font-family: var(--font-display), var(--font-bengali), Georgia, serif;
   letter-spacing: -0.02em;
 }
 
@@ -355,20 +355,24 @@ textarea {
     background 0.15s ease;
 }
 
+/*
+ * Field state rules set background-color, never the `background` shorthand: the shorthand resets
+ * the arrow image, size and position that select.field draws, blowing the arrow up across the box.
+ */
 .dark .field {
-  background: var(--bg-inset);
+  background-color: var(--bg-inset);
   border-color: var(--field-border);
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.22);
 }
 
 .field:hover:not(:disabled):not(:focus) {
   border-color: color-mix(in srgb, var(--brand) 35%, var(--field-border));
-  background: color-mix(in srgb, var(--bg-elevated) 88%, var(--bg-inset));
+  background-color: color-mix(in srgb, var(--bg-elevated) 88%, var(--bg-inset));
 }
 
 .dark .field:hover:not(:disabled):not(:focus) {
   border-color: color-mix(in srgb, var(--brand) 40%, var(--field-border));
-  background: color-mix(in srgb, var(--bg-inset) 78%, var(--bg-elevated));
+  background-color: color-mix(in srgb, var(--bg-inset) 78%, var(--bg-elevated));
 }
 
 .field:focus {
@@ -379,7 +383,7 @@ textarea {
 }
 
 .dark .field:focus {
-  background: color-mix(in srgb, var(--bg-inset) 55%, var(--bg-elevated));
+  background-color: color-mix(in srgb, var(--bg-inset) 55%, var(--bg-elevated));
   box-shadow:
     0 0 0 3px color-mix(in srgb, var(--brand) 30%, transparent),
     inset 0 1px 2px rgba(0, 0, 0, 0.18);
@@ -388,7 +392,7 @@ textarea {
 .field:disabled {
   opacity: 0.65;
   cursor: not-allowed;
-  background: color-mix(in srgb, var(--line) 35%, var(--bg-elevated));
+  background-color: color-mix(in srgb, var(--line) 35%, var(--bg-elevated));
 }
 
 .field::placeholder {
@@ -515,8 +519,8 @@ textarea.field {
 
 .lp-hero {
   position: relative;
-  min-height: 100vh;
-  padding: 5.5rem 1rem 0;
+  min-height: min(92vh, 48rem);
+  padding: 5.5rem 1rem 2rem;
   overflow: hidden;
   color: #fff;
 }
@@ -530,7 +534,7 @@ textarea.field {
   position: absolute;
   inset: -2%;
   background:
-    url("https://images.unsplash.com/photo-1506929562872-bb421503ef21?w=2000&q=80")
+    url("https://images.unsplash.com/photo-1658139657766-3ba1adc5a010?w=2000&q=80")
       center / cover no-repeat;
   animation: landing-drift 30s ease-in-out infinite alternate;
   will-change: transform;
@@ -540,8 +544,8 @@ textarea.field {
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(105deg, rgba(6, 28, 32, 0.72) 0%, rgba(6, 28, 32, 0.45) 42%, rgba(6, 28, 32, 0.28) 100%),
-    linear-gradient(180deg, rgba(6, 28, 32, 0.35) 0%, transparent 28%, rgba(6, 28, 32, 0.55) 100%);
+    linear-gradient(100deg, rgba(6, 28, 32, 0.84) 0%, rgba(6, 28, 32, 0.6) 45%, rgba(6, 28, 32, 0.3) 100%),
+    linear-gradient(180deg, rgba(6, 28, 32, 0.4) 0%, transparent 30%, rgba(6, 28, 32, 0.5) 100%);
 }
 
 .lp-hero__grid {
@@ -559,8 +563,8 @@ textarea.field {
   .lp-hero__grid {
     grid-template-columns: minmax(0, 1.32fr) minmax(260px, 0.68fr);
     gap: 2rem;
-    min-height: calc(100vh - 12rem);
-    padding: 1.5rem 0 2.5rem;
+    min-height: calc(min(92vh, 48rem) - 9rem);
+    padding: 1.5rem 0 1rem;
   }
 }
 
@@ -604,7 +608,7 @@ textarea.field {
 
 .lp-headline {
   margin: 1.15rem 0 0;
-  font-family: var(--font-display), Georgia, serif;
+  font-family: var(--font-display), var(--font-bengali), Georgia, serif;
   font-size: clamp(2.35rem, 6.5vw, 3.85rem);
   font-weight: 600;
   line-height: 1.08;
@@ -683,41 +687,25 @@ textarea.field {
   background: #f3faf8 !important;
 }
 
-.lp-sample-link {
-  width: 100%;
-  margin-top: 0.35rem;
-  color: rgba(255, 255, 255, 0.95);
-  font-size: 0.95rem;
-  font-weight: 500;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-  text-decoration-thickness: 1px;
-}
-
-.lp-sample-link:hover {
-  color: #fff;
-}
-
 .lp-featured {
   display: flex;
   flex-direction: column;
-  width: 80%;
-  max-width: 20.8rem;
-  margin-left: auto;
-  margin-right: auto;
-  padding: 1.15rem 1.15rem 1.2rem;
-  border-radius: 1.35rem;
+  width: 100%;
+  max-width: 20rem;
+  margin: 0 auto;
+  overflow: hidden;
+  border-radius: 1.25rem;
   background: #fff;
   color: #0f2a33;
   text-decoration: none;
-  box-shadow: 0 28px 70px rgba(6, 28, 32, 0.35);
+  box-shadow: 0 24px 60px rgba(6, 28, 32, 0.35);
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .lp-featured:hover,
 .lp-featured:focus-visible {
   transform: translateY(-4px);
-  box-shadow: 0 34px 80px rgba(6, 28, 32, 0.4);
+  box-shadow: 0 30px 70px rgba(6, 28, 32, 0.4);
   outline: none;
 }
 
@@ -729,172 +717,89 @@ textarea.field {
 @media (min-width: 960px) {
   .lp-featured {
     margin-right: 0;
-    max-width: 20.8rem;
   }
 }
 
-.lp-featured__top {
+.lp-featured__photo {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.2rem;
+  height: 13rem;
+  padding: 1rem 1.1rem;
+  background-size: cover;
+  background-position: center;
+  color: #fff;
 }
 
 .lp-featured__label {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  font-size: 0.72rem;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
+  font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #0a4542;
-}
-
-.dark .lp-featured__label {
-  color: var(--brand-deep);
-}
-
-.lp-featured__heart {
-  color: #7a9098;
-}
-
-.lp-featured__title-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 0.75rem;
-  margin-top: 0.55rem;
+  color: rgba(255, 255, 255, 0.85);
 }
 
 .lp-featured__title {
   margin: 0;
-  font-family: var(--font-display), Georgia, serif;
-  font-size: 1.75rem;
-  font-weight: 650;
-  line-height: 1.15;
-  color: inherit;
+  font-family: var(--font-display), var(--font-bengali), Georgia, serif;
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: #fff;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.4);
 }
 
-.lp-featured__days {
-  padding: 0.3rem 0.65rem;
-  border-radius: 999px;
-  background: #e7f4f7;
-  color: #0a4542;
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.dark .lp-featured__days {
-  background: color-mix(in srgb, var(--brand) 18%, transparent);
-  color: var(--brand-deep);
-}
-
-.lp-featured__photo {
-  margin-top: 0.9rem;
-  height: 11rem;
-  border-radius: 1rem;
-  background-size: cover;
-  background-position: center;
-}
-
-@media (min-width: 960px) {
-  .lp-featured__photo {
-    height: 12.5rem;
-  }
+.lp-featured__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.9rem 1.1rem 1rem;
 }
 
 .lp-featured__meta {
-  list-style: none;
-  margin: 1rem 0 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.5rem;
-}
-
-.lp-featured__meta li {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  min-width: 0;
-}
-
-.lp-featured__meta-icon {
-  display: inline-flex;
-  color: #0a4542;
-  margin-bottom: 0.1rem;
-}
-
-.dark .lp-featured__meta-icon {
-  color: var(--brand-deep);
-}
-
-.lp-featured__meta-k {
-  font-size: 0.72rem;
-  color: #6b828a;
-}
-
-.lp-featured__meta strong {
+  margin: 0;
   font-size: 0.88rem;
-  font-weight: 650;
-  color: inherit;
-  line-height: 1.25;
-  word-break: break-word;
+  color: #4d6770;
+}
+
+.dark .lp-featured__meta {
+  color: var(--muted);
 }
 
 .lp-featured__cta {
-  margin-top: 1.05rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.35rem;
-  width: 100%;
-  min-height: 2.85rem;
-  padding: 0 1rem;
-  border-radius: 0.85rem;
-  background: #0a4542;
-  color: #fff;
+  font-size: 0.92rem;
   font-weight: 650;
-  font-size: 0.98rem;
+  color: #0a4542;
 }
 
 .dark .lp-featured__cta {
-  background: var(--brand);
-  color: #06201c;
+  color: var(--brand-deep);
 }
 
 .lp-strip {
-  position: relative;
-  z-index: 2;
-  margin: 0 -0.15rem;
-  padding: 0 0 1.25rem;
+  padding: 1rem 1rem 2.5rem;
 }
 
 .lp-strip__inner {
   max-width: 72rem;
   margin: 0 auto;
   display: grid;
-  gap: 1rem;
-  padding: 1.25rem 1.15rem;
-  border-radius: 1.4rem;
-  background: #fff;
-  box-shadow: 0 18px 50px rgba(6, 28, 32, 0.18);
+  gap: 1.5rem;
+  padding: 1.75rem 0 0;
+  border-top: 1px solid var(--line);
 }
 
-.dark .lp-strip__inner {
-  background: var(--bg-elevated);
-  border: 1px solid var(--line);
+@media (min-width: 640px) {
+  .lp-strip__inner {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
-@media (min-width: 900px) {
+@media (min-width: 1024px) {
   .lp-strip__inner {
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0.75rem;
-    padding: 1.4rem 1.25rem;
   }
 }
 
@@ -923,9 +828,9 @@ textarea.field {
 
 .lp-strip__title {
   margin: 0.15rem 0 0;
-  font-size: 1.02rem;
-  font-weight: 700;
-  color: #0f2a33;
+  font-size: 1rem;
+  font-weight: 650;
+  color: var(--ink);
 }
 
 .dark .lp-strip__title {
@@ -934,9 +839,9 @@ textarea.field {
 
 .lp-strip__body {
   margin: 0.3rem 0 0;
-  font-size: 0.88rem;
-  line-height: 1.45;
-  color: #5f747c;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--muted);
 }
 
 .dark .lp-strip__body {
@@ -945,6 +850,78 @@ textarea.field {
 
 .landing-section {
   padding: 3.5rem 1rem;
+}
+
+.lp-places {
+  padding-bottom: 2rem;
+}
+
+.lp-places__inner {
+  max-width: 72rem;
+  margin: 0 auto;
+}
+
+.lp-places__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+}
+
+.lp-places__all {
+  font-weight: 650;
+  color: var(--brand-deep);
+  white-space: nowrap;
+}
+
+.lp-places__grid {
+  margin-top: 1.5rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+@media (min-width: 900px) {
+  .lp-places__grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1.1rem;
+  }
+}
+
+.lp-place {
+  display: flex;
+  flex-direction: column;
+  color: inherit;
+  text-decoration: none;
+}
+
+.lp-place__photo {
+  display: block;
+  aspect-ratio: 4 / 3;
+  border-radius: 1rem;
+  background-color: var(--bg-inset);
+  background-size: cover;
+  background-position: center;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.lp-place:hover .lp-place__photo,
+.lp-place:focus-visible .lp-place__photo {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow);
+}
+
+.lp-place__name {
+  margin-top: 0.65rem;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.lp-place__district {
+  margin-top: 0.1rem;
+  font-size: 0.85rem;
+  color: var(--muted);
 }
 
 .landing-section--paths {
@@ -959,7 +936,7 @@ textarea.field {
 }
 
 .landing-section__inner {
-  max-width: 56rem;
+  max-width: 72rem;
   margin: 0 auto;
 }
 
@@ -974,7 +951,7 @@ textarea.field {
 
 .landing-section__title {
   margin: 0.55rem 0 0;
-  font-family: var(--font-display), Georgia, serif;
+  font-family: var(--font-display), var(--font-bengali), Georgia, serif;
   font-size: clamp(1.85rem, 4vw, 2.6rem);
   font-weight: 600;
   line-height: 1.15;
@@ -1089,7 +1066,7 @@ textarea.field {
 
 .landing-path__title {
   margin-top: 0.55rem;
-  font-family: var(--font-display), Georgia, serif;
+  font-family: var(--font-display), var(--font-bengali), Georgia, serif;
   font-size: 1.35rem;
   font-weight: 600;
   line-height: 1.2;
@@ -1142,6 +1119,51 @@ textarea.field {
   }
 }
 
+/*
+ * Bangla. The display face has no Bengali glyphs, so headings fall back to Noto Sans Bengali,
+ * which needs a lighter weight, looser line height and no tracking or synthetic italic to read
+ * well at large sizes. Embedded English (lang="en") keeps its own styling.
+ */
+html[lang="bn"] body *:not(:lang(en)) {
+  letter-spacing: 0 !important;
+}
+
+html[lang="bn"] .lp-headline {
+  font-family: var(--font-bengali), var(--font-body), sans-serif;
+  font-size: clamp(2rem, 5vw, 3.05rem);
+  font-weight: 600;
+  line-height: 1.32;
+}
+
+html[lang="bn"] .lp-headline__accent {
+  font-style: normal;
+}
+
+html[lang="bn"] .lp-headline__scribble {
+  display: none;
+}
+
+html[lang="bn"] .lp-lede,
+html[lang="bn"] .landing-section__lede,
+html[lang="bn"] .lp-strip__body,
+html[lang="bn"] .landing-step__body,
+html[lang="bn"] .landing-path__body {
+  line-height: 1.75;
+}
+
+html[lang="bn"] .landing-section__title,
+html[lang="bn"] .lp-featured__title {
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+html[lang="bn"] .lp-featured__label,
+html[lang="bn"] .landing-section__kicker,
+html[lang="bn"] .landing-path__kicker {
+  text-transform: none;
+  font-size: 0.82rem;
+}
+
 @keyframes landing-drift {
   from {
     transform: scale(1.04) translate3d(0, 0, 0);
@@ -1166,6 +1188,31 @@ textarea.field {
   .lp-featured:focus-visible {
     transform: none;
   }
+}
+
+/* Bar items that move into the phone menu. */
+@media (max-width: 767px) {
+  .nav-wide-only {
+    display: none;
+  }
+}
+
+/* Landing nav: the hero repeats this call to action on phones, so the nav keeps to one row. */
+@media (max-width: 639px) {
+  .nav-cta-wide {
+    display: none;
+  }
+}
+
+/* Theme toggle icon: driven by the class the pre-paint script sets, so it never mismatches SSR. */
+.theme-icon-sun,
+.theme-icon-moon {
+  display: inline-flex;
+}
+
+.dark .theme-icon-moon,
+:root:not(.dark) .theme-icon-sun {
+  display: none;
 }
 
 @media print {

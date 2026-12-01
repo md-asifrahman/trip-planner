@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Nav } from "@/components/Nav";
 import { useAuth } from "@/lib/auth";
+import { useIntlLocale, useT } from "@/lib/i18n";
 import {
   deleteExpenseSplit,
   listExpenseSplits,
@@ -16,6 +17,8 @@ import {
 export default function SplitHubPage() {
   const { user, token, hydrated } = useAuth();
   const router = useRouter();
+  const t = useT();
+  const intlLocale = useIntlLocale();
   const [items, setItems] = useState<ExpenseSplitSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -49,7 +52,7 @@ export default function SplitHubPage() {
 
   async function onDelete(id: string) {
     if (!token) return;
-    if (!window.confirm("Delete this expense split?")) return;
+    if (!window.confirm(t("Delete this expense split?"))) return;
     try {
       await deleteExpenseSplit(token, id);
       setItems((list) => list.filter((s) => s.id !== id));
@@ -75,28 +78,29 @@ export default function SplitHubPage() {
       <main className="mx-auto max-w-3xl px-4 py-6 sm:py-10">
         <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h1 className="display text-3xl sm:text-4xl">Expense splits</h1>
+            <h1 className="display text-3xl sm:text-4xl">{t("Expense splits")}</h1>
             <p className="muted mt-2 text-sm sm:text-base">
-              Separate from trips. Save bills, dinners, and shared costs — then see who pays whom.
+              {t("Separate from trips. Save bills, dinners, and shared costs — then see who pays whom.")}
             </p>
           </div>
           <Link href="/split/new" className="btn btn-primary">
-            New split
+            {t("New split")}
           </Link>
         </div>
 
         {localDraft && (
           <div className="mb-4 rounded-2xl border border-[var(--brand)]/30 bg-[color-mix(in_srgb,var(--brand)_10%,var(--bg-elevated))] px-4 py-3 text-sm">
-            You have an unsaved draft on this device.{" "}
+            {t("You have an unsaved draft on this device.")}{" "}
             <Link href="/split/new" className="font-semibold underline">
-              Continue editing
+              {t("Continue editing")}
             </Link>
           </div>
         )}
 
         {error && (
           <p className="mb-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">
-            {error}
+            {/* Fallback messages are stored in English and translated here; API messages pass through unchanged. */}
+            {t(error)}
           </p>
         )}
 
@@ -107,12 +111,12 @@ export default function SplitHubPage() {
           </div>
         ) : items.length === 0 ? (
           <div className="panel p-6 sm:p-8">
-            <h2 className="font-semibold text-lg">No saved splits yet</h2>
+            <h2 className="font-semibold text-lg">{t("No saved splits yet")}</h2>
             <p className="muted mt-2 text-sm">
-              Create one for any shared bill — it won’t create a trip.
+              {t("Create one for any shared bill — it won’t create a trip.")}
             </p>
             <Link href="/split/new" className="btn btn-primary mt-4">
-              Create your first split
+              {t("Create your first split")}
             </Link>
           </div>
         ) : (
@@ -125,19 +129,23 @@ export default function SplitHubPage() {
                       {s.title}
                     </Link>
                     <p className="muted mt-1 text-sm">
-                      {s.currency} {s.total.toFixed(2)} · {s.memberCount} people · {s.expenseCount}{" "}
-                      expenses
+                      {t("{currency} {total} · {people} people · {expenses} expenses", {
+                        currency: s.currency,
+                        total: s.total.toFixed(2),
+                        people: s.memberCount,
+                        expenses: s.expenseCount,
+                      })}
                     </p>
                     <p className="muted text-xs">
-                      Updated {new Date(s.updatedAt).toLocaleString()}
+                      {t("Updated {date}", { date: new Date(s.updatedAt).toLocaleString(intlLocale) })}
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <Link href={`/split/${s.id}`} className="btn btn-soft btn-sm">
-                      Open
+                      {t("Open")}
                     </Link>
                     <button type="button" className="btn btn-danger btn-sm" onClick={() => onDelete(s.id)}>
-                      Delete
+                      {t("Delete")}
                     </button>
                   </div>
                 </div>

@@ -3,6 +3,7 @@
 import { FormEvent, useState } from "react";
 import { api } from "@/lib/api";
 import type { TripDetail } from "@/lib/types";
+import { useT } from "@/lib/i18n";
 
 export function NotesPanel({
   trip,
@@ -17,6 +18,7 @@ export function NotesPanel({
 }) {
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
+  const t = useT();
 
   async function add(e: FormEvent) {
     e.preventDefault();
@@ -33,13 +35,13 @@ export function NotesPanel({
 
   return (
     <div className="panel p-5">
-      <h2 className="display text-2xl">Notes & docs</h2>
-      <p className="muted mt-1 text-sm">Booking codes, links, reminders.</p>
+      <h2 className="display text-2xl">{t("Notes & docs")}</h2>
+      <p className="muted mt-1 text-sm">{t("Booking codes, links, reminders.")}</p>
       {canEdit && (
         <form onSubmit={add} className="mt-4 space-y-2">
-          <input className="field" required placeholder="Title" value={title} onChange={(e) => setTitle(e.target.value)} />
-          <textarea className="field min-h-24" placeholder="Content" value={content} onChange={(e) => setContent(e.target.value)} />
-          <button className="btn btn-primary" type="submit">Add note</button>
+          <input className="field" required placeholder={t("Title")} value={title} onChange={(e) => setTitle(e.target.value)} />
+          <textarea className="field min-h-24" placeholder={t("Content")} value={content} onChange={(e) => setContent(e.target.value)} />
+          <button className="btn btn-primary" type="submit">{t("Add note")}</button>
         </form>
       )}
       <div className="mt-5 grid gap-3 sm:grid-cols-2">
@@ -48,7 +50,7 @@ export function NotesPanel({
             <div className="flex items-start justify-between gap-2">
               <h3 className="font-semibold">{n.title}</h3>
               {canEdit && (
-                <button type="button" className="btn btn-danger btn-icon btn-sm" title="Delete note" aria-label="Delete note" onClick={() => remove(n.id)}>×</button>
+                <button type="button" className="btn btn-danger btn-icon btn-sm" title={t("Delete note")} aria-label={t("Delete note")} onClick={() => remove(n.id)}>×</button>
               )}
             </div>
             <p className="mt-2 whitespace-pre-wrap text-sm">{n.content}</p>

@@ -4,10 +4,16 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import type { TripDetail } from "@/lib/types";
+import { useT } from "@/lib/i18n";
+
+function MapLoading() {
+  const t = useT();
+  return <div className="muted flex h-72 items-center justify-center">{t("Loading map…")}</div>;
+}
 
 const TripMap = dynamic(() => import("@/components/TripMap").then((m) => m.TripMap), {
   ssr: false,
-  loading: () => <div className="muted flex h-72 items-center justify-center">Loading map…</div>,
+  loading: () => <MapLoading />,
 });
 
 const TABS = ["Itinerary", "Map", "Budget", "Packing", "Notes"] as const;
@@ -26,10 +32,11 @@ export function GuestTripViewer({
   trip,
   eyebrow,
   ctaHref = "/register",
-  ctaLabel = "Create a free account to plan yours",
+  ctaLabel,
   secondaryHref = "/draft",
-  secondaryLabel = "Or start a quick draft",
+  secondaryLabel,
 }: Props) {
+  const t = useT();
   const [tab, setTab] = useState<Tab>("Itinerary");
 
   const expenseTotal = useMemo(
@@ -58,15 +65,17 @@ export function GuestTripViewer({
       <div className="mb-4 rounded-2xl border border-[var(--brand)]/30 bg-[color-mix(in_srgb,var(--brand)_10%,var(--bg-elevated))] px-4 py-3 text-sm">
         <p className="font-semibold text-[var(--brand-deep)]">{eyebrow}</p>
         <p className="muted mt-1">
-          You can look around freely. Editing, invites, and live sync unlock after you sign in.
+          {t("You can look around freely. Editing, invites, and live sync unlock after you sign in.")}
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           <Link href={ctaHref} className="btn btn-primary btn-sm">
-            {ctaLabel}
+            {ctaLabel ?? t("Create a free account to plan yours")}
           </Link>
           {secondaryHref ? (
             <Link href={secondaryHref} className="btn btn-soft btn-sm">
-              {secondaryLabel || "Learn more"}
+              {secondaryLabel === undefined
+                ? t("Or start a quick draft")
+                : secondaryLabel || t("Learn more")}
             </Link>
           ) : null}
         </div>
@@ -96,11 +105,22 @@ export function GuestTripViewer({
               </span>
             )}
             <span className="rounded-full bg-white/20 px-2.5 py-1">
-              {trip.members.length} travelers · {trip.baseCurrency}
+              {trip.members.length === 1
+                ? t("{count} traveler · {currency}", {
+                    count: trip.members.length,
+                    currency: trip.baseCurrency,
+                  })
+                : t("{count} travelers · {currency}", {
+                    count: trip.members.length,
+                    currency: trip.baseCurrency,
+                  })}
             </span>
             {trip.budgetLimit != null && (
               <span className="rounded-full bg-white/20 px-2.5 py-1">
-                Budget {trip.baseCurrency} {trip.budgetLimit}
+                {t("Budget {currency} {amount}", {
+                  currency: trip.baseCurrency,
+                  amount: trip.budgetLimit,
+                })}
               </span>
             )}
           </div>
@@ -108,14 +128,14 @@ export function GuestTripViewer({
       </div>
 
       <div className="mb-4 flex gap-2 overflow-x-auto pb-1">
-        {TABS.map((t) => (
+        {TABS.map((name) => (
           <button
-            key={t}
+            key={name}
             type="button"
-            className={`btn btn-tab ${tab === t ? "btn-tab-active" : ""}`}
-            onClick={() => setTab(t)}
+            className={`btn btn-tab ${tab === name ? "btn-tab-active" : ""}`}
+            onClick={() => setTab(name)}
           >
-            {t}
+            {t(name)}
           </button>
         ))}
       </div>
@@ -125,7 +145,7 @@ export function GuestTripViewer({
           {trip.days.map((day) => (
             <section key={day.id} className="panel p-4 sm:p-5">
               <h2 className="display text-xl">
-                {day.title || "Day"}{" "}
+                {day.title || t("Day")}{" "}
                 {day.date && <span className="muted text-sm font-sans font-normal">· {day.date}</span>}
               </h2>
               <ul className="mt-3 space-y-2">
@@ -169,16 +189,24 @@ export function GuestTripViewer({
       {tab === "Budget" && (
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="panel p-5">
-            <h2 className="font-semibold">Spending snapshot</h2>
+            <h2 className="font-semibold">{t("Spending snapshot")}</h2>
             <p className="display mt-3 text-3xl text-[var(--brand-deep)]">
               {trip.baseCurrency} {expenseTotal.toFixed(0)}
             </p>
             <p className="muted mt-1 text-sm">
-              of {trip.budgetLimit ?? "—"} planned · split across {trip.members.length} people
+              {trip.members.length === 1
+                ? t("of {budget} planned · split across {count} person", {
+                    budget: trip.budgetLimit ?? "—",
+                    count: trip.members.length,
+                  })
+                : t("of {budget} planned · split across {count} people", {
+                    budget: trip.budgetLimit ?? "—",
+                    count: trip.members.length,
+                  })}
             </p>
           </div>
           <div className="panel p-5">
-            <h2 className="font-semibold">Expenses</h2>
+            <h2 className="font-semibold">{t("Expenses")}</h2>
             <ul className="mt-3 space-y-2">
               {trip.expenses.map((e) => (
                 <li

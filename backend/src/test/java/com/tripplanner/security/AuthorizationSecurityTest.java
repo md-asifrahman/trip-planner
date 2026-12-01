@@ -20,7 +20,7 @@ class AuthorizationSecurityTest extends SecurityTestSupport {
     @DisplayName("protected endpoints deny anonymous access by default")
     void defaultDeny() throws Exception {
         for (String path : new String[]{
-                "/api/auth/me", "/api/trips",
+                "/api/auth/me", "/api/trips", "/api/trips/stops",
                 "/api/admin/users", "/api/admin/settings"}) {
             mvc.perform(get(path)).andExpect(status().isUnauthorized());
         }
@@ -137,5 +137,48 @@ class AuthorizationSecurityTest extends SecurityTestSupport {
                 .andReturn().getResponse().getStatus();
 
         assertThat(status).isIn(403, 404);
+    }
+
+    @Test
+    @DisplayName("the district map's stop list only contains the caller's own trips")
+    void stopListIsScopedToMembership() throws Exception {
+        User owner = persistUser(uniqueEmail("mapowner"), STRONG_PASSWORD, false, false);
+        User outsider = persistUser(uniqueEmail("mapoutsider"), STRONG_PASSWORD, false, false);
+
+        String ownerTrip = createTripWithStop(owner, "Sylhet", 24.8949, 91.8687);
+        createTripWithStop(outsider, "Khulna", 22.8456, 89.5403);
+
+        mvc.perform(get("/api/trips/stops").header("Authorization", bearer(owner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].tripId").value(ownerTrip))
+                .andExpect(jsonPath("$[0].lat").value(24.8949))
+                .andExpect(jsonPath("$[0].lng").value(91.8687));
+    }
+
+    /** Creates a trip with one day holding one located stop, and returns the trip id. */
+    private String createTripWithStop(User user, String destination, double lat, double lng) throws Exception {
+        String trip = mvc.perform(postJson("/api/trips", Map.of(
+                        "title", destination + " trip", "destination", destination, "baseCurrency", "BDT"))
+                        .header("Authorization", bearer(user)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String tripId = json.readTree(trip).get("id").asText();
+
+        String day = mvc.perform(postJson("/api/trips/" + tripId + "/days", Map.of())
+                        .header("Authorization", bearer(user)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String dayId = json.readTree(day).get("id").asText();
+
+        mvc.perform(postJson("/api/trips/" + tripId + "/days/" + dayId + "/activities", Map.of(
+                        "title", "Stop", "lat", lat, "lng", lng))
+                        .header("Authorization", bearer(user)))
+                .andExpect(status().isOk());
+        // A stop without coordinates must not appear in the list.
+        mvc.perform(postJson("/api/trips/" + tripId + "/days/" + dayId + "/activities", Map.of("title", "Unplaced"))
+                        .header("Authorization", bearer(user)))
+                .andExpect(status().isOk());
+        return tripId;
     }
 }

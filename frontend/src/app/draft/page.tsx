@@ -16,6 +16,7 @@ import {
   type GuestDraftPlace,
 } from "@/lib/guest-draft";
 import { fetchDefaultCurrency } from "@/lib/app-defaults";
+import { useLanguage, useT } from "@/lib/i18n";
 
 function newPlace(): GuestDraftPlace {
   return { id: crypto.randomUUID(), name: "", note: "" };
@@ -24,6 +25,8 @@ function newPlace(): GuestDraftPlace {
 export default function DraftPage() {
   const { user, token, hydrated } = useAuth();
   const router = useRouter();
+  const t = useT();
+  const { lang } = useLanguage();
   const [draft, setDraft] = useState<GuestDraft>(emptyDraft);
   const [ready, setReady] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -135,44 +138,44 @@ export default function DraftPage() {
       <main className="mx-auto max-w-2xl px-4 py-6 sm:py-10">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <Link href="/" className="btn btn-ghost btn-sm">
-            ← Back
+            ← {t("Back")}
           </Link>
-          {savedFlash && <span className="text-sm font-medium text-[var(--brand-deep)]">Saved locally</span>}
+          {savedFlash && <span className="text-sm font-medium text-[var(--brand-deep)]">{t("Saved locally")}</span>}
         </div>
 
         <div className="mb-5 rounded-2xl border border-[var(--brand)]/30 bg-[color-mix(in_srgb,var(--brand)_10%,var(--bg-elevated))] px-4 py-3 text-sm">
-          <p className="font-semibold text-[var(--brand-deep)]">Guest draft — stays on this device</p>
+          <p className="font-semibold text-[var(--brand-deep)]">{t("Guest draft — stays on this device")}</p>
           <p className="muted mt-1">
-            Sketch a trip without signing up. When you create an account, you can move it into your trips.
+            {t("Sketch a trip without signing up. When you create an account, you can move it into your trips.")}
           </p>
         </div>
 
         <form className="panel space-y-4 p-5 sm:p-6" onSubmit={onSave}>
-          <h1 className="display text-3xl">Quick trip draft</h1>
+          <h1 className="display text-3xl">{t("Quick trip draft")}</h1>
 
           <div>
-            <label className="label">Trip title</label>
+            <label className="label">{t("Trip title")}</label>
             <input
               className="field"
               value={draft.title}
               onChange={(e) => update({ title: e.target.value })}
-              placeholder="Summer escape"
+              placeholder={t("Sylhet tea garden trip")}
             />
           </div>
 
           <div>
-            <label className="label">Destination</label>
+            <label className="label">{t("Destination")}</label>
             <input
               className="field"
               value={draft.destination}
               onChange={(e) => update({ destination: e.target.value })}
-              placeholder="Lisbon, Portugal"
+              placeholder={t("Sreemangal, Sylhet")}
             />
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="label">Start date</label>
+              <label className="label">{t("Start date")}</label>
               <input
                 className="field"
                 type="date"
@@ -181,7 +184,7 @@ export default function DraftPage() {
               />
             </div>
             <div>
-              <label className="label">End date</label>
+              <label className="label">{t("End date")}</label>
               <input
                 className="field"
                 type="date"
@@ -193,7 +196,7 @@ export default function DraftPage() {
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="label">Currency</label>
+              <label className="label">{t("Currency")}</label>
               <input
                 className="field"
                 value={draft.baseCurrency}
@@ -202,7 +205,7 @@ export default function DraftPage() {
               />
             </div>
             <div>
-              <label className="label">Rough budget</label>
+              <label className="label">{t("Rough budget")}</label>
               <input
                 className="field"
                 type="number"
@@ -217,15 +220,15 @@ export default function DraftPage() {
 
           <div>
             <div className="mb-2 flex items-center justify-between gap-2">
-              <label className="label mb-0">Places to visit</label>
+              <label className="label mb-0">{t("Places to visit")}</label>
               <button type="button" className="btn btn-soft btn-sm" onClick={addPlace}>
-                Add place
+                {t("Add place")}
               </button>
             </div>
             <ul className="space-y-2">
               {draft.places.length === 0 && (
                 <li className="muted rounded-xl border border-dashed border-[var(--line)] px-3 py-4 text-sm">
-                  No places yet — add a café, museum, or viewpoint.
+                  {t("No places yet — add a café, museum, or viewpoint.")}
                 </li>
               )}
               {draft.places.map((place) => (
@@ -235,13 +238,13 @@ export default function DraftPage() {
                 >
                   <input
                     className="field"
-                    placeholder="Place name"
+                    placeholder={t("Place name")}
                     value={place.name}
                     onChange={(e) => updatePlace(place.id, { name: e.target.value })}
                   />
                   <input
                     className="field"
-                    placeholder="Note (optional)"
+                    placeholder={t("Note (optional)")}
                     value={place.note || ""}
                     onChange={(e) => updatePlace(place.id, { note: e.target.value })}
                   />
@@ -250,7 +253,7 @@ export default function DraftPage() {
                     className="btn btn-danger btn-sm"
                     onClick={() => removePlace(place.id)}
                   >
-                    Remove
+                    {t("Remove")}
                   </button>
                 </li>
               ))}
@@ -258,24 +261,24 @@ export default function DraftPage() {
           </div>
 
           <div>
-            <label className="label">Notes</label>
+            <label className="label">{t("Notes")}</label>
             <textarea
               className="field min-h-28"
               value={draft.notes}
               onChange={(e) => update({ notes: e.target.value })}
-              placeholder="Flights, vibes, must-sees…"
+              placeholder={t("Flights, vibes, must-sees…")}
             />
           </div>
 
           {error && (
             <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">
-              {error}
+              {t(error)}
             </p>
           )}
 
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
             <button type="submit" className="btn btn-soft" disabled={saving}>
-              {saving ? "Saving…" : "Save on this device"}
+              {saving ? t("Saving…") : t("Save on this device")}
             </button>
             {user ? (
               <button
@@ -284,31 +287,31 @@ export default function DraftPage() {
                 disabled={claiming || !draftHasContent(draft)}
                 onClick={onClaim}
               >
-                {claiming ? "Saving to account…" : "Save to my account"}
+                {claiming ? t("Saving to account…") : t("Save to my account")}
               </button>
             ) : (
               <>
                 <button type="button" className="btn btn-primary" onClick={() => goAuth("/register")}>
-                  Sign up to keep this trip
+                  {t("Sign up to keep this trip")}
                 </button>
                 <button type="button" className="btn btn-ghost" onClick={() => goAuth("/login")}>
-                  Log in
+                  {t("Log in")}
                 </button>
               </>
             )}
             {draftHasContent(draft) && (
               <button type="button" className="btn btn-ghost" onClick={onClear}>
-                Clear draft
+                {t("Clear draft")}
               </button>
             )}
           </div>
 
           <p className="muted text-xs">
-            Prefer a guided example?{" "}
+            {t("Prefer a guided example?")}{" "}
             <Link href="/demo" className="underline">
-              Open the demo trip
+              {t("Open the demo trip")}
             </Link>
-            .
+            {lang === "bn" ? "।" : "."}
           </p>
         </form>
       </main>

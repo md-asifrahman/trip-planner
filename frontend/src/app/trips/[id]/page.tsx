@@ -17,6 +17,7 @@ import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useTripSocket } from "@/lib/useTripSocket";
 import type { TripDetail, TripLifecycleStatus } from "@/lib/types";
+import { useT } from "@/lib/i18n";
 
 function EditIcon() {
   return (
@@ -53,9 +54,14 @@ function DeleteIcon() {
   );
 }
 
+function MapLoading() {
+  const t = useT();
+  return <div className="flex h-[420px] items-center justify-center muted">{t("Loading map…")}</div>;
+}
+
 const TripMap = dynamic(() => import("@/components/TripMap").then((m) => m.TripMap), {
   ssr: false,
-  loading: () => <div className="flex h-[420px] items-center justify-center muted">Loading map…</div>,
+  loading: () => <MapLoading />,
 });
 
 const TABS = ["Itinerary", "Map", "Budget", "Packing", "Notes", "Members"] as const;
@@ -88,6 +94,7 @@ function TripInner() {
   const token = useAuth((s) => s.token);
   const user = useAuth((s) => s.user);
   const router = useRouter();
+  const t = useT();
   const [trip, setTrip] = useState<TripDetail | null>(null);
   const [tab, setTab] = useState<Tab>("Itinerary");
   const [error, setError] = useState("");
@@ -186,7 +193,7 @@ function TripInner() {
       setEditOpen(false);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not update trip");
+      setError(err instanceof Error ? err.message : t("Could not update trip"));
     } finally {
       setSaving(false);
     }
@@ -194,9 +201,12 @@ function TripInner() {
 
   async function setStatus(status: TripLifecycleStatus, dates?: { startDate?: string; endDate?: string }) {
     if (!token || !trip || !isOwner) return;
-    const label = statusLabel(status).toLowerCase();
     if (status === "FINISHED" || status === "CANCELLED") {
-      if (!confirm(`Mark this trip as ${label}? You will not be able to edit or delete it afterward.`)) {
+      const question =
+        status === "FINISHED"
+          ? t("Mark this trip as finished? You will not be able to edit or delete it afterward.")
+          : t("Mark this trip as cancelled? You will not be able to edit or delete it afterward.");
+      if (!confirm(question)) {
         return;
       }
     }
@@ -218,7 +228,7 @@ function TripInner() {
       setPostponeOpen(false);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not update status");
+      setError(err instanceof Error ? err.message : t("Could not update status"));
     } finally {
       setSaving(false);
     }
@@ -227,12 +237,12 @@ function TripInner() {
   async function deleteTrip() {
     if (!token || !trip || !canManageTrip) return;
     const result = await Swal.fire({
-      title: "Delete this trip?",
-      text: "This permanently removes the trip and all of its data.",
+      title: t("Delete this trip?"),
+      text: t("This permanently removes the trip and all of its data."),
       icon: "warning",
       showCancelButton: true,
-      confirmButtonText: "Delete",
-      cancelButtonText: "Cancel",
+      confirmButtonText: t("Delete"),
+      cancelButtonText: t("Cancel"),
       confirmButtonColor: "#dc2626",
       cancelButtonColor: "#64748b",
       reverseButtons: true,
@@ -243,7 +253,7 @@ function TripInner() {
       await api(`/api/trips/${trip.id}`, { method: "DELETE" }, token);
       router.push("/dashboard");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not delete trip");
+      setError(err instanceof Error ? err.message : t("Could not delete trip"));
     }
   }
 
@@ -251,7 +261,7 @@ function TripInner() {
     return (
       <div>
         <Nav />
-        <p className="p-8 muted">Loading trip…</p>
+        <p className="p-8 muted">{t("Loading trip…")}</p>
       </div>
     );
   }
@@ -260,7 +270,7 @@ function TripInner() {
     return (
       <div>
         <Nav />
-        <p className="p-8 text-red-600">{error}</p>
+        <p className="p-8 text-red-600">{t(error)}</p>
       </div>
     );
   }
@@ -271,7 +281,7 @@ function TripInner() {
     <div>
       <Nav />
       <main className="mx-auto max-w-6xl px-4 py-6">
-        {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
+        {error && <p className="mb-4 text-sm text-red-600">{t(error)}</p>}
 
         <div className="mb-6 overflow-hidden rounded-[22px] border border-[var(--line)] shadow-[var(--shadow)]">
           <div
@@ -285,28 +295,30 @@ function TripInner() {
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="text-sm uppercase tracking-[0.18em] text-teal-100">{trip.destination}</p>
                   <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide">
-                    {statusLabel(trip.status)}
+                    {t(statusLabel(trip.status))}
                   </span>
                 </div>
                 <h1 className="display mt-2 text-4xl sm:text-5xl">{trip.title}</h1>
                 <p className="mt-2 text-teal-50/90">
-                  {trip.startDate || "TBD"} → {trip.endDate || "TBD"} · {trip.baseCurrency}
-                  {trip.budgetLimit != null ? ` · budget ${trip.budgetLimit}` : ""}
+                  {trip.startDate || t("TBD")} → {trip.endDate || t("TBD")} · {trip.baseCurrency}
+                  {trip.budgetLimit != null ? ` · ${t("budget {amount}", { amount: trip.budgetLimit })}` : ""}
                 </p>
                 {locked && (
                   <p className="mt-2 text-sm text-teal-100/90">
-                    This trip is {statusLabel(trip.status).toLowerCase()} — editing and deleting are disabled.
+                    {t("This trip is {status} — editing and deleting are disabled.", {
+                      status: t(statusLabel(trip.status)).toLowerCase(),
+                    })}
                   </p>
                 )}
                 {frozen && !locked && (
                   <p className="mt-2 text-sm text-teal-100/90">
-                    Your account is frozen — you can view this trip but cannot make changes.
+                    {t("Your account is frozen — you can view this trip but cannot make changes.")}
                   </p>
                 )}
               </div>
               <div className="no-print flex flex-wrap gap-2">
                 <Link href={`/trips/${trip.id}/print`} className="btn btn-on-dark btn-sm">
-                  Export PDF
+                  {t("Export PDF")}
                 </Link>
                 {canManageTrip && (
                   <>
@@ -316,7 +328,7 @@ function TripInner() {
                       disabled={saving}
                       onClick={() => setStatus("FINISHED")}
                     >
-                      Finish
+                      {t("Finish")}
                     </button>
                     <button
                       type="button"
@@ -324,7 +336,7 @@ function TripInner() {
                       disabled={saving}
                       onClick={() => setStatus("CANCELLED")}
                     >
-                      Cancel
+                      {t("Cancel")}
                     </button>
                     <button
                       type="button"
@@ -338,7 +350,7 @@ function TripInner() {
                         setPostponeOpen(true);
                       }}
                     >
-                      Postpone
+                      {t("Postpone")}
                     </button>
                   </>
                 )}
@@ -347,8 +359,8 @@ function TripInner() {
                     type="button"
                     className="btn btn-danger-solid btn-icon btn-sm"
                     onClick={deleteTrip}
-                    title="Delete trip"
-                    aria-label="Delete trip"
+                    title={t("Delete trip")}
+                    aria-label={t("Delete trip")}
                   >
                     <DeleteIcon />
                   </button>
@@ -358,8 +370,8 @@ function TripInner() {
                     type="button"
                     className="btn btn-primary btn-icon btn-sm"
                     onClick={openEdit}
-                    title="Edit details"
-                    aria-label="Edit details"
+                    title={t("Edit details")}
+                    aria-label={t("Edit details")}
                   >
                     <EditIcon />
                   </button>
@@ -372,14 +384,14 @@ function TripInner() {
         <WeatherPanel destination={trip.destination} centerLat={trip.centerLat} centerLng={trip.centerLng} points={mapPoints} />
 
         <div className="no-print mt-4 flex gap-2 overflow-x-auto pb-2">
-          {TABS.map((t) => (
+          {TABS.map((name) => (
             <button
-              key={t}
+              key={name}
               type="button"
-              className={`btn btn-tab ${tab === t ? "btn-tab-active" : ""}`}
-              onClick={() => setTab(t)}
+              className={`btn btn-tab ${tab === name ? "btn-tab-active" : ""}`}
+              onClick={() => setTab(name)}
             >
-              {t}
+              {t(name)}
             </button>
           ))}
         </div>
@@ -415,25 +427,25 @@ function TripInner() {
             onClick={(e) => e.stopPropagation()}
             onSubmit={saveBasics}
           >
-            <h2 className="display text-2xl">Edit trip details</h2>
-            <label className="label mt-4">Title</label>
+            <h2 className="display text-2xl">{t("Edit trip details")}</h2>
+            <label className="label mt-4">{t("Title")}</label>
             <input
               className="field"
               required
               value={editForm.title}
               onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
             />
-            <label className="label mt-3">Destination</label>
+            <label className="label mt-3">{t("Destination")}</label>
             <input
               className="field"
               required
-              placeholder="City or place (use · to separate multiple)"
+              placeholder={t("City or place (use · to separate multiple)")}
               value={editForm.destination}
               onChange={(e) => setEditForm({ ...editForm, destination: e.target.value })}
             />
             <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="label">Start date</label>
+                <label className="label">{t("Start date")}</label>
                 <input
                   className="field"
                   type="date"
@@ -442,7 +454,7 @@ function TripInner() {
                 />
               </div>
               <div>
-                <label className="label">End date</label>
+                <label className="label">{t("End date")}</label>
                 <input
                   className="field"
                   type="date"
@@ -453,10 +465,10 @@ function TripInner() {
             </div>
             <div className="mt-5 flex justify-end gap-2">
               <button type="button" className="btn btn-ghost" onClick={() => setEditOpen(false)}>
-                Close
+                {t("Close")}
               </button>
               <button type="submit" className="btn btn-primary" disabled={saving}>
-                {saving ? "Saving…" : "Save"}
+                {saving ? t("Saving…") : t("Save")}
               </button>
             </div>
           </form>
@@ -479,11 +491,11 @@ function TripInner() {
               });
             }}
           >
-            <h2 className="display text-2xl">Postpone trip</h2>
-            <p className="muted mt-1 text-sm">Optionally set new dates, then mark the trip as postponed.</p>
+            <h2 className="display text-2xl">{t("Postpone trip")}</h2>
+            <p className="muted mt-1 text-sm">{t("Optionally set new dates, then mark the trip as postponed.")}</p>
             <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="label">New start date</label>
+                <label className="label">{t("New start date")}</label>
                 <input
                   className="field"
                   type="date"
@@ -492,7 +504,7 @@ function TripInner() {
                 />
               </div>
               <div>
-                <label className="label">New end date</label>
+                <label className="label">{t("New end date")}</label>
                 <input
                   className="field"
                   type="date"
@@ -503,10 +515,10 @@ function TripInner() {
             </div>
             <div className="mt-5 flex justify-end gap-2">
               <button type="button" className="btn btn-ghost" onClick={() => setPostponeOpen(false)}>
-                Close
+                {t("Close")}
               </button>
               <button type="submit" className="btn btn-primary" disabled={saving}>
-                {saving ? "Saving…" : "Postpone"}
+                {saving ? t("Saving…") : t("Postpone")}
               </button>
             </div>
           </form>

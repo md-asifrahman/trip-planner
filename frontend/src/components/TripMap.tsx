@@ -4,6 +4,7 @@ import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap } from "react-
 import L from "leaflet";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { searchPlaces } from "@/lib/travel";
+import { useT } from "@/lib/i18n";
 
 const icon = L.icon({
   iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
@@ -25,6 +26,7 @@ const searchIcon = L.icon({
 type Point = { id: string; title: string; lat: number; lng: number; category: string };
 
 export function TripMap({ points }: { points: Point[] }) {
+  const t = useT();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Array<{ name: string; lat: number; lng: number }>>([]);
   const [focus, setFocus] = useState<{ lat: number; lng: number; name: string } | null>(null);
@@ -61,10 +63,10 @@ export function TripMap({ points }: { points: Point[] }) {
           className="field min-w-[200px] flex-1"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search places on the map…"
+          placeholder={t("Search places on the map…")}
         />
         <button type="submit" className="btn btn-primary btn-sm" disabled={searching}>
-          {searching ? "Searching…" : "Search"}
+          {searching ? t("Searching…") : t("Search")}
         </button>
       </form>
 
@@ -87,7 +89,7 @@ export function TripMap({ points }: { points: Point[] }) {
       <div className="h-[420px] w-full overflow-hidden rounded-2xl">
         {points.length === 0 && !focus ? (
           <div className="flex h-full flex-col items-center justify-center gap-2 muted">
-            <p>Search above or add stops with locations to see them here.</p>
+            <p>{t("Search above or add stops with locations to see them here.")}</p>
           </div>
         ) : (
           <MapContainer
@@ -107,7 +109,7 @@ export function TripMap({ points }: { points: Point[] }) {
                 <Popup>
                   <strong>{p.title}</strong>
                   <br />
-                  {p.category}
+                  {t(p.category)}
                 </Popup>
               </Marker>
             ))}

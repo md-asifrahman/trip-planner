@@ -61,6 +61,13 @@ public class TripService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
+    public List<TripStop> listStops(User user) {
+        return activityRepository.findLocatedStopsForUser(user.getId()).stream()
+                .map(p -> new TripStop(p.getTripId(), p.getLat(), p.getLng()))
+                .toList();
+    }
+
     @Transactional
     public TripDetail createTrip(User user, CreateTripRequest req) {
         access.requireNotFrozen(user);

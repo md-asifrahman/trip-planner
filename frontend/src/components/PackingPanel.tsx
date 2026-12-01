@@ -3,6 +3,7 @@
 import { FormEvent, useState } from "react";
 import { api } from "@/lib/api";
 import type { TripDetail } from "@/lib/types";
+import { useT } from "@/lib/i18n";
 
 export function PackingPanel({
   trip,
@@ -18,6 +19,7 @@ export function PackingPanel({
   const [name, setName] = useState("");
   const [category, setCategory] = useState("general");
   const packed = trip.packingItems.filter((i) => i.packed).length;
+  const t = useT();
 
   async function add(e: FormEvent) {
     e.preventDefault();
@@ -40,21 +42,21 @@ export function PackingPanel({
     <div className="panel p-5">
       <div className="mb-4 flex items-end justify-between gap-3">
         <div>
-          <h2 className="display text-2xl">Packing list</h2>
-          <p className="muted text-sm">{packed}/{trip.packingItems.length} packed</p>
+          <h2 className="display text-2xl">{t("Packing list")}</h2>
+          <p className="muted text-sm">{t("{packed}/{total} packed", { packed, total: trip.packingItems.length })}</p>
         </div>
       </div>
       {canEdit && (
         <form onSubmit={add} className="mb-4 flex flex-wrap gap-2">
-          <input className="field max-w-xs flex-1" required placeholder="Item" value={name} onChange={(e) => setName(e.target.value)} />
+          <input className="field max-w-xs flex-1" required placeholder={t("Item")} value={name} onChange={(e) => setName(e.target.value)} />
           <select className="field w-40" value={category} onChange={(e) => setCategory(e.target.value)}>
-            <option value="general">General</option>
-            <option value="clothes">Clothes</option>
-            <option value="toiletries">Toiletries</option>
-            <option value="electronics">Electronics</option>
-            <option value="documents">Documents</option>
+            <option value="general">{t("General")}</option>
+            <option value="clothes">{t("Clothes")}</option>
+            <option value="toiletries">{t("Toiletries")}</option>
+            <option value="electronics">{t("Electronics")}</option>
+            <option value="documents">{t("Documents")}</option>
           </select>
-          <button className="btn btn-primary btn-sm" type="submit">Add</button>
+          <button className="btn btn-primary btn-sm" type="submit">{t("Add")}</button>
         </form>
       )}
       <ul className="space-y-2">
@@ -68,10 +70,10 @@ export function PackingPanel({
             />
             <div className="flex-1">
               <span className={item.packed ? "line-through muted" : "font-medium"}>{item.name}</span>
-              <span className="muted ml-2 text-xs">{item.category} ×{item.quantity}</span>
+              <span className="muted ml-2 text-xs">{t("{category} ×{quantity}", { category: t(item.category), quantity: item.quantity })}</span>
             </div>
             {canEdit && (
-              <button type="button" className="btn btn-danger btn-sm" onClick={() => remove(item.id)}>Remove</button>
+              <button type="button" className="btn btn-danger btn-sm" onClick={() => remove(item.id)}>{t("Remove")}</button>
             )}
           </li>
         ))}

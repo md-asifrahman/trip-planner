@@ -196,13 +196,28 @@ function suggestTransfers(balances: SplitBalance[]): SplitTransfer[] {
   return transfers;
 }
 
-export async function createExpenseSplit(token: string, draft: SplitDraft) {
+/**
+ * Splits a translated template such as "{from} pays {amount} to {to}" and swaps each placeholder for
+ * the matching node, so rich content (e.g. <strong>) can sit wherever the language puts it.
+ */
+export function fillTemplate<T>(template: string, nodes: Record<string, T>): (string | T)[] {
+  return template
+    .split(/(\{\w+\})/)
+    .filter(Boolean)
+    .map((part) => {
+      const key = part.match(/^\{(\w+)\}$/)?.[1];
+      return key && key in nodes ? nodes[key] : part;
+    });
+}
+
+/** `untitled` is the title saved when the draft has none (pass a translated one from the UI). */
+export async function createExpenseSplit(token: string, draft: SplitDraft, untitled = "Untitled split") {
   return api<ExpenseSplitDetail>(
     "/api/splits",
     {
       method: "POST",
       body: JSON.stringify({
-        title: draft.title.trim() || "Untitled split",
+        title: draft.title.trim() || untitled,
         currency: draft.currency,
         members: draft.members,
         expenses: draft.expenses,
@@ -212,13 +227,18 @@ export async function createExpenseSplit(token: string, draft: SplitDraft) {
   );
 }
 
-export async function updateExpenseSplit(token: string, id: string, draft: SplitDraft) {
+export async function updateExpenseSplit(
+  token: string,
+  id: string,
+  draft: SplitDraft,
+  untitled = "Untitled split"
+) {
   return api<ExpenseSplitDetail>(
     `/api/splits/${id}`,
     {
       method: "PUT",
       body: JSON.stringify({
-        title: draft.title.trim() || "Untitled split",
+        title: draft.title.trim() || untitled,
         currency: draft.currency,
         members: draft.members,
         expenses: draft.expenses,

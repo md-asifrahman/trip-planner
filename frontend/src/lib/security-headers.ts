@@ -65,6 +65,9 @@ export function contentSecurityPolicy(nonce: string, isProduction: boolean) {
       "https://res.cloudinary.com",
       "https://lh3.googleusercontent.com",
       "https://images.unsplash.com",
+      // Place photos on /explore.
+      "https://upload.wikimedia.org",
+      "https://thumb.wikimedia.org",
       "https://*.tile.openstreetmap.org",
       "https://unpkg.com",
       GOOGLE_IDENTITY,

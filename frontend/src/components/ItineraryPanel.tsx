@@ -21,16 +21,22 @@ import { api } from "@/lib/api";
 import { searchPlaces } from "@/lib/travel";
 import type { Activity, Day, TripDetail } from "@/lib/types";
 import type { PickedLocation } from "@/components/LocationPickerMap";
+import { useT } from "@/lib/i18n";
+
+function MapLoading() {
+  const t = useT();
+  return (
+    <div className="flex h-56 items-center justify-center rounded-2xl border border-[var(--line)] muted text-sm">
+      {t("Loading map…")}
+    </div>
+  );
+}
 
 const LocationPickerMap = dynamic(
   () => import("@/components/LocationPickerMap").then((m) => m.LocationPickerMap),
   {
     ssr: false,
-    loading: () => (
-      <div className="flex h-56 items-center justify-center rounded-2xl border border-[var(--line)] muted text-sm">
-        Loading map…
-      </div>
-    ),
+    loading: () => <MapLoading />,
   }
 );
 
@@ -53,6 +59,7 @@ const emptyForm = {
 };
 
 export function ItineraryPanel({ trip, token, canEdit, onChanged }: Props) {
+  const t = useT();
   const [pickedDayId, setPickedDayId] = useState(trip.days[0]?.id || "");
   // Derived during render rather than synced in an effect: when the picked day is deleted this
   // falls back to the first day immediately, with no extra render pass.
@@ -152,7 +159,7 @@ export function ItineraryPanel({ trip, token, canEdit, onChanged }: Props) {
   }
 
   async function removeDay(dayId: string) {
-    if (!confirm("Delete this day and its activities?")) return;
+    if (!confirm(t("Delete this day and its activities?"))) return;
     await api(`/api/trips/${trip.id}/days/${dayId}`, { method: "DELETE" }, token);
     onChanged();
   }
@@ -211,10 +218,10 @@ export function ItineraryPanel({ trip, token, canEdit, onChanged }: Props) {
     <div className="grid gap-4 lg:grid-cols-[240px_1fr]">
       <aside className="panel p-3">
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="font-semibold">Days</h2>
+          <h2 className="font-semibold">{t("Days")}</h2>
           {canEdit && (
             <button type="button" className="btn btn-soft btn-sm" onClick={addDay}>
-              + Day
+              {t("+ Day")}
             </button>
           )}
         </div>
@@ -230,9 +237,12 @@ export function ItineraryPanel({ trip, token, canEdit, onChanged }: Props) {
                   : "hover:bg-[color-mix(in_srgb,var(--line)_50%,transparent)]"
               }`}
             >
-              <div>{d.title || `Day ${d.position + 1}`}</div>
+              <div>{d.title || t("Day {n}", { n: d.position + 1 })}</div>
               <div className="muted text-xs">
-                {d.date || "No date"} · {d.activities.length} stops
+                {d.date || t("No date")} ·{" "}
+                {d.activities.length === 1
+                  ? t("{count} stop", { count: d.activities.length })
+                  : t("{count} stops", { count: d.activities.length })}
               </div>
             </button>
           ))}
@@ -241,22 +251,22 @@ export function ItineraryPanel({ trip, token, canEdit, onChanged }: Props) {
 
       <section className="panel p-4 sm:p-5">
         {!day ? (
-          <p className="muted">Add a day to start building your itinerary.</p>
+          <p className="muted">{t("Add a day to start building your itinerary.")}</p>
         ) : (
           <>
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="display text-2xl">{day.title || "Day"}</h2>
-                <p className="muted text-sm">{day.date || "Date not set"}</p>
+                <h2 className="display text-2xl">{day.title || t("Day")}</h2>
+                <p className="muted text-sm">{day.date || t("Date not set")}</p>
               </div>
               <div className="flex gap-2">
                 {canEdit && (
                   <>
                     <button type="button" className="btn btn-primary btn-sm" onClick={openAddModal}>
-                      Add stop
+                      {t("Add stop")}
                     </button>
                     <button type="button" className="btn btn-danger btn-sm" onClick={() => removeDay(day.id)}>
-                      Delete day
+                      {t("Delete day")}
                     </button>
                   </>
                 )}
@@ -267,7 +277,7 @@ export function ItineraryPanel({ trip, token, canEdit, onChanged }: Props) {
               <SortableContext items={activities.map((a) => a.id)} strategy={verticalListSortingStrategy}>
                 <div className="space-y-3">
                   {activities.length === 0 && (
-                    <p className="muted text-sm">No activities yet. Add a stop or pick a place on the map.</p>
+                    <p className="muted text-sm">{t("No activities yet. Add a stop or pick a place on the map.")}</p>
                   )}
                   {activities.map((a) => (
                     <SortableActivity
@@ -292,9 +302,9 @@ export function ItineraryPanel({ trip, token, canEdit, onChanged }: Props) {
             onClick={(e) => e.stopPropagation()}
             onSubmit={saveActivity}
           >
-            <h3 className="display text-2xl">{isEditing ? "Edit stop" : "Add stop"}</h3>
+            <h3 className="display text-2xl">{isEditing ? t("Edit stop") : t("Add stop")}</h3>
 
-            <label className="label mt-4">Search place</label>
+            <label className="label mt-4">{t("Search place")}</label>
             <div className="flex gap-2">
               <input
                 className="field"
@@ -306,10 +316,10 @@ export function ItineraryPanel({ trip, token, canEdit, onChanged }: Props) {
                     search();
                   }
                 }}
-                placeholder="Eiffel Tower, Paris"
+                placeholder={t("Ahsan Manzil, Dhaka")}
               />
               <button type="button" className="btn btn-soft btn-sm" onClick={search}>
-                Search
+                {t("Search")}
               </button>
             </div>
             {places.length > 0 && (
@@ -334,7 +344,7 @@ export function ItineraryPanel({ trip, token, canEdit, onChanged }: Props) {
                 className={`btn w-full btn-sm ${showMapPicker ? "btn-primary" : "btn-soft"}`}
                 onClick={() => setShowMapPicker((v) => !v)}
               >
-                {showMapPicker ? "Hide map" : "Choose on map"}
+                {showMapPicker ? t("Hide map") : t("Choose on map")}
               </button>
             </div>
 
@@ -346,11 +356,13 @@ export function ItineraryPanel({ trip, token, canEdit, onChanged }: Props) {
 
             {pickedValue && (
               <p className="mt-2 rounded-xl bg-[color-mix(in_srgb,var(--brand)_10%,transparent)] px-3 py-2 text-xs">
-                Selected: {form.address || `${pickedValue.lat.toFixed(5)}, ${pickedValue.lng.toFixed(5)}`}
+                {t("Selected: {place}", {
+                  place: form.address || `${pickedValue.lat.toFixed(5)}, ${pickedValue.lng.toFixed(5)}`,
+                })}
               </p>
             )}
 
-            <label className="label mt-3">Title</label>
+            <label className="label mt-3">{t("Title")}</label>
             <input
               className="field"
               required
@@ -359,21 +371,21 @@ export function ItineraryPanel({ trip, token, canEdit, onChanged }: Props) {
             />
             <div className="mt-3 grid grid-cols-2 gap-3">
               <div>
-                <label className="label">Category</label>
+                <label className="label">{t("Category")}</label>
                 <select
                   className="field"
                   value={form.category}
                   onChange={(e) => setForm({ ...form, category: e.target.value })}
                 >
-                  <option value="sightseeing">Sightseeing</option>
-                  <option value="food">Food</option>
-                  <option value="lodging">Lodging</option>
-                  <option value="transport">Transport</option>
-                  <option value="activity">Activity</option>
+                  <option value="sightseeing">{t("Sightseeing")}</option>
+                  <option value="food">{t("Food")}</option>
+                  <option value="lodging">{t("Lodging")}</option>
+                  <option value="transport">{t("Transport")}</option>
+                  <option value="activity">{t("Activity")}</option>
                 </select>
               </div>
               <div>
-                <label className="label">Time</label>
+                <label className="label">{t("Time")}</label>
                 <input
                   className="field"
                   type="time"
@@ -382,7 +394,7 @@ export function ItineraryPanel({ trip, token, canEdit, onChanged }: Props) {
                 />
               </div>
             </div>
-            <label className="label mt-3">Address</label>
+            <label className="label mt-3">{t("Address")}</label>
             <input
               className="field"
               value={form.address}
@@ -390,7 +402,7 @@ export function ItineraryPanel({ trip, token, canEdit, onChanged }: Props) {
             />
             <div className="mt-3 grid grid-cols-3 gap-3">
               <div>
-                <label className="label">Lat</label>
+                <label className="label">{t("Lat")}</label>
                 <input
                   className="field"
                   value={form.lat}
@@ -398,7 +410,7 @@ export function ItineraryPanel({ trip, token, canEdit, onChanged }: Props) {
                 />
               </div>
               <div>
-                <label className="label">Lng</label>
+                <label className="label">{t("Lng")}</label>
                 <input
                   className="field"
                   value={form.lng}
@@ -406,7 +418,7 @@ export function ItineraryPanel({ trip, token, canEdit, onChanged }: Props) {
                 />
               </div>
               <div>
-                <label className="label">Cost</label>
+                <label className="label">{t("Cost")}</label>
                 <input
                   className="field"
                   type="number"
@@ -415,7 +427,7 @@ export function ItineraryPanel({ trip, token, canEdit, onChanged }: Props) {
                 />
               </div>
             </div>
-            <label className="label mt-3">Notes</label>
+            <label className="label mt-3">{t("Notes")}</label>
             <textarea
               className="field min-h-20"
               value={form.notes}
@@ -423,10 +435,10 @@ export function ItineraryPanel({ trip, token, canEdit, onChanged }: Props) {
             />
             <div className="mt-5 flex justify-end gap-2">
               <button type="button" className="btn btn-ghost" onClick={closeModal}>
-                Cancel
+                {t("Cancel")}
               </button>
               <button type="submit" className="btn btn-primary">
-                {isEditing ? "Update stop" : "Save stop"}
+                {isEditing ? t("Update stop") : t("Save stop")}
               </button>
             </div>
           </form>
@@ -447,6 +459,7 @@ function SortableActivity({
   onEdit: () => void;
   onDelete: () => void;
 }) {
+  const t = useT();
   const { attributes, listeners, setNodeRef, transform, transition } = useSortable({
     id: activity.id,
     disabled: !canEdit,
@@ -471,21 +484,21 @@ function SortableActivity({
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="font-semibold">{activity.title}</h3>
           <span className="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-xs font-semibold uppercase text-[var(--accent)]">
-            {activity.category}
+            {t(activity.category)}
           </span>
           {activity.time && <span className="muted text-xs">{activity.time}</span>}
         </div>
         {activity.address && <p className="muted mt-1 text-sm">{activity.address}</p>}
         {activity.notes && <p className="mt-1 text-sm">{activity.notes}</p>}
-        {activity.cost != null && <p className="mt-1 text-sm font-medium">Cost: {activity.cost}</p>}
+        {activity.cost != null && <p className="mt-1 text-sm font-medium">{t("Cost: {cost}", { cost: activity.cost })}</p>}
       </div>
       {canEdit && (
         <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
           <button type="button" className="btn btn-soft btn-sm" onClick={onEdit}>
-            Edit
+            {t("Edit")}
           </button>
           <button type="button" className="btn btn-danger btn-sm" onClick={onDelete}>
-            Remove
+            {t("Remove")}
           </button>
         </div>
       )}

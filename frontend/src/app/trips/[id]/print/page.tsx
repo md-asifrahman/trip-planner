@@ -7,6 +7,7 @@ import { RequireAuth } from "@/components/RequireAuth";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import type { Settlement, TripDetail } from "@/lib/types";
+import { useT } from "@/lib/i18n";
 
 export default function PrintPage() {
   return (
@@ -20,6 +21,7 @@ function PrintInner() {
   const params = useParams();
   const tripId = params.id as string;
   const token = useAuth((s) => s.token);
+  const t = useT();
   const [trip, setTrip] = useState<TripDetail | null>(null);
   const [settlement, setSettlement] = useState<Settlement | null>(null);
 
@@ -29,32 +31,32 @@ function PrintInner() {
     api<Settlement>(`/api/trips/${tripId}/settlement`, {}, token).then(setSettlement).catch(() => null);
   }, [token, tripId]);
 
-  if (!trip) return <p className="p-8 muted">Preparing export…</p>;
+  if (!trip) return <p className="p-8 muted">{t("Preparing export…")}</p>;
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">
       <div className="no-print mb-6 flex flex-wrap gap-2">
         <Link href={`/trips/${trip.id}`} className="btn btn-ghost">
-          Back
+          {t("Back")}
         </Link>
         <button type="button" className="btn btn-primary" onClick={() => window.print()}>
-          Print / Save PDF
+          {t("Print / Save PDF")}
         </button>
       </div>
 
       <h1 className="display text-4xl">{trip.title}</h1>
       <p className="muted mt-2">
-        {trip.destination} · {trip.startDate || "TBD"} → {trip.endDate || "TBD"}
+        {trip.destination} · {trip.startDate || t("TBD")} → {trip.endDate || t("TBD")}
       </p>
 
       <section className="mt-8 border-t border-[var(--line)] pt-4">
-        <h2 className="display text-2xl">Members</h2>
+        <h2 className="display text-2xl">{t("Members")}</h2>
         <ul className="mt-2 space-y-1 text-sm">
           {trip.members.map((m) => (
             <li key={m.id}>
               {m.name}
-              {m.email ? ` · ${m.email}` : ""} · {m.role}
-              {!m.registered ? " · guest (no app access)" : ""}
+              {m.email ? ` · ${m.email}` : ""} · {t(m.role)}
+              {!m.registered ? ` · ${t("guest (no app access)")}` : ""}
             </li>
           ))}
         </ul>
@@ -81,13 +83,13 @@ function PrintInner() {
       ))}
 
       <section className="mt-8 border-t border-[var(--line)] pt-4">
-        <h2 className="display text-2xl">Expenses</h2>
+        <h2 className="display text-2xl">{t("Expenses")}</h2>
         <ul className="mt-2 space-y-1 text-sm">
           {trip.expenses.map((e) => (
             <li key={e.id}>
-              {e.title}: {e.amount} {e.currency} ({e.category}
+              {e.title}: {e.amount} {e.currency} ({t(e.category)}
               {e.paidByName ? ` · ${e.paidByName}` : ""}
-              {e.advance ? " · advance" : ""})
+              {e.advance ? ` · ${t("advance")}` : ""})
             </li>
           ))}
         </ul>
@@ -95,19 +97,22 @@ function PrintInner() {
 
       {settlement && (
         <section className="mt-8 border-t border-[var(--line)] pt-4">
-          <h2 className="display text-2xl">Settlement summary</h2>
+          <h2 className="display text-2xl">{t("Settlement summary")}</h2>
           <p className="mt-2 text-sm">
-            Total {settlement.total.toFixed(2)} {settlement.currency} · Fair share each{" "}
-            {settlement.sharePerPerson.toFixed(2)} {settlement.currency}
+            {t("Total {total} {currency} · Fair share each {share} {currency}", {
+              total: settlement.total.toFixed(2),
+              share: settlement.sharePerPerson.toFixed(2),
+              currency: settlement.currency,
+            })}
           </p>
           <table className="mt-4 w-full text-left text-sm">
             <thead>
               <tr className="border-b border-[var(--line)]">
-                <th className="py-1">Member</th>
-                <th className="py-1">Advance</th>
-                <th className="py-1">Paid</th>
-                <th className="py-1">Share</th>
-                <th className="py-1">Balance</th>
+                <th className="py-1">{t("Member")}</th>
+                <th className="py-1">{t("Advance")}</th>
+                <th className="py-1">{t("Paid")}</th>
+                <th className="py-1">{t("Share")}</th>
+                <th className="py-1">{t("Balance")}</th>
               </tr>
             </thead>
             <tbody>
@@ -115,7 +120,7 @@ function PrintInner() {
                 <tr key={b.memberId} className="border-b border-[var(--line)]">
                   <td className="py-1">
                     {b.name}
-                    {!b.registered ? " (guest)" : ""}
+                    {!b.registered ? ` ${t("(guest)")}` : ""}
                   </td>
                   <td className="py-1">{(b.advanceAmount ?? 0).toFixed(2)}</td>
                   <td className="py-1">{b.paid.toFixed(2)}</td>
@@ -130,11 +135,11 @@ function PrintInner() {
           </table>
           {settlement.transfers.length > 0 && (
             <>
-              <h3 className="mt-4 font-semibold">Who pays whom</h3>
+              <h3 className="mt-4 font-semibold">{t("Who pays whom")}</h3>
               <ul className="mt-2 space-y-1 text-sm">
-                {settlement.transfers.map((t, i) => (
+                {settlement.transfers.map((tr, i) => (
                   <li key={i}>
-                    {t.fromName} → {t.toName}: {t.amount.toFixed(2)} {settlement.currency}
+                    {tr.fromName} → {tr.toName}: {tr.amount.toFixed(2)} {settlement.currency}
                   </li>
                 ))}
               </ul>

@@ -5,6 +5,19 @@ import Link from "next/link";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from "recharts";
 import { api } from "@/lib/api";
 import type { Settlement, TripDetail, User } from "@/lib/types";
+import { fillTemplate } from "@/lib/expense-split";
+import { useIntlLocale, useT } from "@/lib/i18n";
+
+/** Display labels for the category values the API stores; the values themselves are sent unchanged. */
+const CATEGORY_LABELS: Record<string, string> = {
+  advance: "Advance",
+  food: "Food",
+  lodging: "Lodging",
+  transport: "Transport",
+  activities: "Activities",
+  shopping: "Shopping",
+  other: "Other",
+};
 
 const COLORS = ["#0d9488", "#0284c7", "#f97316", "#8b5cf6", "#16a34a", "#eab308", "#64748b"];
 
@@ -21,10 +34,10 @@ function toSpentAt(date: string, time: string) {
   return `${date}T${time}:00`;
 }
 
-function formatSpentAt(iso: string) {
+function formatSpentAt(iso: string, locale?: string) {
   try {
     const d = new Date(iso);
-    return d.toLocaleString(undefined, {
+    return d.toLocaleString(locale, {
       year: "numeric",
       month: "short",
       day: "numeric",
@@ -47,6 +60,8 @@ export function BudgetPanel({
   currentUser: User;
   onChanged: () => void;
 }) {
+  const t = useT();
+  const intlLocale = useIntlLocale();
   const myMember = trip.members.find((m) => m.userId === currentUser.id);
   const initial = nowParts();
   const [form, setForm] = useState({
@@ -69,6 +84,14 @@ export function BudgetPanel({
     trip.expenses.forEach((e) => map.set(e.category, (map.get(e.category) || 0) + e.amount));
     return Array.from(map.entries()).map(([name, value]) => ({ name, value }));
   }, [trip.expenses]);
+
+  // Unknown categories (older or custom data) are shown as stored.
+  function categoryLabel(category: string) {
+    const label = CATEGORY_LABELS[category?.toLowerCase()];
+    return label ? t(label) : category;
+  }
+
+  const chartData = byCategory.map((c) => ({ ...c, name: categoryLabel(c.name) }));
 
   const advanceByMemberId = useMemo(() => {
     const map = new Map<string, number>();
@@ -155,29 +178,33 @@ export function BudgetPanel({
 
   return (
     <div className="space-y-4">
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {/* Fallback messages are stored in English and translated here; API messages pass through unchanged. */}
+      {error && <p className="text-sm text-red-600">{t(error)}</p>}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="panel p-5">
-          <h2 className="display text-2xl">Trip expenses</h2>
+          <h2 className="display text-2xl">{t("Trip expenses")}</h2>
           <p className="mt-2 text-3xl font-semibold">
             {(settlement?.total ?? trip.expenses.reduce((s, e) => s + e.amount, 0)).toFixed(2)}{" "}
             <span className="text-base muted">{trip.baseCurrency}</span>
           </p>
           {settlement && (
             <p className="muted mt-1 text-sm">
-              Advances {settlement.advancesTotal.toFixed(2)} · Other {settlement.otherTotal.toFixed(2)} ·{" "}
-              {settlement.memberCount} people
+              {t("Advances {advances} · Other {other} · {count} people", {
+                advances: settlement.advancesTotal.toFixed(2),
+                other: settlement.otherTotal.toFixed(2),
+                count: settlement.memberCount,
+              })}
             </p>
           )}
           <div className="mt-4 h-56">
             {byCategory.length === 0 ? (
-              <div className="flex h-full items-center justify-center muted text-sm">No expenses yet</div>
+              <div className="flex h-full items-center justify-center muted text-sm">{t("No expenses yet")}</div>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
-                  <Pie data={byCategory} dataKey="value" nameKey="name" outerRadius={80} label>
-                    {byCategory.map((_, i) => (
+                  <Pie data={chartData} dataKey="value" nameKey="name" outerRadius={80} label>
+                    {chartData.map((_, i) => (
                       <Cell key={i} fill={COLORS[i % COLORS.length]} />
                     ))}
                   </Pie>
@@ -190,25 +217,25 @@ export function BudgetPanel({
         </div>
 
         <div className="panel p-5">
-          <h3 className="font-semibold">Add expense / advance</h3>
+          <h3 className="font-semibold">{t("Add expense / advance")}</h3>
           {locked ? (
-            <p className="muted mt-2 text-sm">This trip is locked — expenses can no longer be changed.</p>
+            <p className="muted mt-2 text-sm">{t("This trip is locked — expenses can no longer be changed.")}</p>
           ) : (
             <>
           <p className="muted mt-1 text-xs">
-            Editors can log bills for guests. Guests never log in — share the PDF export with them.
+            {t("Editors can log bills for guests. Guests never log in — share the PDF export with them.")}
           </p>
           <form onSubmit={add} className="mt-3 space-y-2">
             <input
               className="field"
               required
-              placeholder="What was paid?"
+              placeholder={t("What was paid?")}
               value={form.title}
               onChange={(e) => setForm({ ...form, title: e.target.value })}
             />
             {canManageAll && (
               <div>
-                <label className="label">Paid by</label>
+                <label className="label">{t("Paid by")}</label>
                 <select
                   className="field"
                   value={selectedPayerId}
@@ -217,7 +244,7 @@ export function BudgetPanel({
                   {trip.members.map((m) => (
                     <option key={m.id} value={m.id}>
                       {m.name}
-                      {!m.registered ? " (guest)" : ""}
+                      {!m.registered ? ` ${t("(guest)")}` : ""}
                     </option>
                   ))}
                 </select>
@@ -230,7 +257,7 @@ export function BudgetPanel({
                 type="number"
                 min="0.01"
                 step="0.01"
-                placeholder="Amount"
+                placeholder={t("Amount")}
                 value={form.amount}
                 onChange={(e) => setForm({ ...form, amount: e.target.value })}
               />
@@ -239,13 +266,11 @@ export function BudgetPanel({
                 value={form.category}
                 onChange={(e) => setForm({ ...form, category: e.target.value })}
               >
-                <option value="advance">Advance</option>
-                <option value="food">Food</option>
-                <option value="lodging">Lodging</option>
-                <option value="transport">Transport</option>
-                <option value="activities">Activities</option>
-                <option value="shopping">Shopping</option>
-                <option value="other">Other</option>
+                {Object.entries(CATEGORY_LABELS).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {t(label)}
+                  </option>
+                ))}
               </select>
               <input
                 className="field"
@@ -255,7 +280,7 @@ export function BudgetPanel({
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="label">Date</label>
+                <label className="label">{t("Date")}</label>
                 <input
                   className="field"
                   type="date"
@@ -265,7 +290,7 @@ export function BudgetPanel({
                 />
               </div>
               <div>
-                <label className="label">Time</label>
+                <label className="label">{t("Time")}</label>
                 <input
                   className="field"
                   type="time"
@@ -276,7 +301,7 @@ export function BudgetPanel({
               </div>
             </div>
             <button className="btn btn-primary w-full" type="submit">
-              Add expense
+              {t("Add expense")}
             </button>
           </form>
             </>
@@ -287,36 +312,42 @@ export function BudgetPanel({
       <div className="panel p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h3 className="display text-2xl">Settlement</h3>
+            <h3 className="display text-2xl">{t("Settlement")}</h3>
             <p className="muted mt-1 text-sm">
-              Equal split of trip expenses (including guests). Advances are deposits — balances stay at zero until
-              non-advance expenses are added. Export PDF for non-users.
+              {t(
+                "Equal split of trip expenses (including guests). Advances are deposits — balances stay at zero until non-advance expenses are added. Export PDF for non-users."
+              )}
             </p>
           </div>
           <Link href={`/trips/${trip.id}/print`} className="btn btn-ghost btn-sm">
-            Export PDF
+            {t("Export PDF")}
           </Link>
         </div>
         {settlement && (
           <>
             <p className="mt-3 text-lg font-semibold">
-              Fair share each: {settlement.sharePerPerson.toFixed(2)} {settlement.currency}
+              {t("Fair share each: {amount} {currency}", {
+                amount: settlement.sharePerPerson.toFixed(2),
+                currency: settlement.currency,
+              })}
             </p>
             {settlement.otherTotal <= 0 && settlement.advancesTotal > 0 && (
               <p className="mt-2 rounded-xl bg-[color-mix(in_srgb,var(--brand)_10%,transparent)] px-3 py-2 text-sm">
-                Only advances so far ({settlement.advancesTotal.toFixed(2)} {settlement.currency}). No one owes
-                anyone until you log trip expenses.
+                {t("Only advances so far ({amount} {currency}). No one owes anyone until you log trip expenses.", {
+                  amount: settlement.advancesTotal.toFixed(2),
+                  currency: settlement.currency,
+                })}
               </p>
             )}
             <div className="mt-4 overflow-x-auto">
               <table className="w-full min-w-[640px] text-left text-sm">
                 <thead>
                   <tr className="border-b border-[var(--line)] muted">
-                    <th className="py-2 pr-2 font-medium">Member</th>
-                    <th className="py-2 pr-2 font-medium">Advance</th>
-                    <th className="py-2 pr-2 font-medium">Paid</th>
-                    <th className="py-2 pr-2 font-medium">Share</th>
-                    <th className="py-2 font-medium">Balance</th>
+                    <th className="py-2 pr-2 font-medium">{t("Member")}</th>
+                    <th className="py-2 pr-2 font-medium">{t("Advance")}</th>
+                    <th className="py-2 pr-2 font-medium">{t("Paid")}</th>
+                    <th className="py-2 pr-2 font-medium">{t("Share")}</th>
+                    <th className="py-2 font-medium">{t("Balance")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -325,8 +356,8 @@ export function BudgetPanel({
                       <td className="py-2 pr-2">
                         <div className="font-medium">{b.name}</div>
                         <div className="muted text-xs">
-                          {b.role}
-                          {!b.registered ? " · guest" : ""}
+                          {t(b.role)}
+                          {!b.registered ? ` · ${t("guest")}` : ""}
                         </div>
                       </td>
                       <td className="py-2 pr-2">{memberAdvance(b).toFixed(2)}</td>
@@ -342,21 +373,25 @@ export function BudgetPanel({
               </table>
             </div>
 
-            <h4 className="mt-5 font-semibold">Suggested payments</h4>
+            <h4 className="mt-5 font-semibold">{t("Suggested payments")}</h4>
             {settlement.transfers.length === 0 ? (
-              <p className="muted mt-2 text-sm">Everyone is settled up.</p>
+              <p className="muted mt-2 text-sm">{t("Everyone is settled up.")}</p>
             ) : (
               <ul className="mt-2 space-y-2">
-                {settlement.transfers.map((t, i) => (
+                {settlement.transfers.map((tr, i) => (
                   <li
-                    key={`${t.fromMemberId}-${t.toMemberId}-${i}`}
+                    key={`${tr.fromMemberId}-${tr.toMemberId}-${i}`}
                     className="rounded-xl border border-[var(--line)] bg-[var(--bg-inset)] px-3 py-2 text-sm"
                   >
-                    <strong>{t.fromName}</strong> pays{" "}
-                    <strong>
-                      {t.amount.toFixed(2)} {settlement.currency}
-                    </strong>{" "}
-                    to <strong>{t.toName}</strong>
+                    {fillTemplate(t("{from} pays {amount} to {to}"), {
+                      from: <strong key="from">{tr.fromName}</strong>,
+                      amount: (
+                        <strong key="amount">
+                          {tr.amount.toFixed(2)} {settlement.currency}
+                        </strong>
+                      ),
+                      to: <strong key="to">{tr.toName}</strong>,
+                    })}
                   </li>
                 ))}
               </ul>
@@ -366,9 +401,9 @@ export function BudgetPanel({
       </div>
 
       <div className="panel p-5">
-        <h3 className="font-semibold">All expenses</h3>
+        <h3 className="font-semibold">{t("All expenses")}</h3>
         <ul className="mt-3 space-y-2">
-          {trip.expenses.length === 0 && <li className="muted text-sm">No expenses logged yet.</li>}
+          {trip.expenses.length === 0 && <li className="muted text-sm">{t("No expenses logged yet.")}</li>}
           {trip.expenses.map((e) => {
             const mine = e.paidByMemberId === myMember?.id;
             const canDelete = !locked && (mine || canManageAll);
@@ -382,14 +417,14 @@ export function BudgetPanel({
                     <span className="font-medium">{e.title}</span>
                     {e.advance && (
                       <span className="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[10px] font-semibold uppercase text-[var(--accent)]">
-                        Advance
+                        {t("Advance")}
                       </span>
                     )}
                   </div>
                   <div className="muted text-xs">
-                    {e.category} · {formatSpentAt(e.spentAt)}
+                    {categoryLabel(e.category)} · {formatSpentAt(e.spentAt, intlLocale)}
                     {e.paidByName ? ` · ${e.paidByName}` : ""}
-                    {e.paidByRegistered === false ? " (guest)" : ""}
+                    {e.paidByRegistered === false ? ` ${t("(guest)")}` : ""}
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -397,7 +432,7 @@ export function BudgetPanel({
                     {e.amount} {e.currency}
                   </span>
                   {canDelete && (
-                    <button type="button" className="btn btn-danger btn-icon btn-sm" title="Remove expense" aria-label="Remove expense" onClick={() => remove(e.id)}>
+                    <button type="button" className="btn btn-danger btn-icon btn-sm" title={t("Remove expense")} aria-label={t("Remove expense")} onClick={() => remove(e.id)}>
                       ×
                     </button>
                   )}
