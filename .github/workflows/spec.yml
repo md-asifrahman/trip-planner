@@ -1,0 +1,32 @@
+name: Spec
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  spec:
+    name: Product spec is intact
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The base commit is needed to detect spec IDs that were deleted rather than retired.
+          fetch-depth: 0
+
+      - name: Check spec
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ -n "$BASE_REF" ]; then
+            python3 scripts/check_spec.py --base "origin/$BASE_REF"
+          elif [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ]; then
+            python3 scripts/check_spec.py --base "$BEFORE"
+          else
+            python3 scripts/check_spec.py
+          fi

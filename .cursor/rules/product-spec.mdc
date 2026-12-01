@@ -1,0 +1,16 @@
+---
+description: Keep docs/spec in sync with every user-visible behaviour change
+alwaysApply: true
+---
+
+# Product spec (required)
+
+`docs/spec/` is the record of what the product does, per client (API / Web / Expo / Android).
+Format and rules are in `docs/spec/README.md`.
+
+- Read the relevant spec file before changing a feature; the spec is the intended behaviour.
+- Update the affected rows in the same change as the code. New behaviour gets a new, never-reused ID.
+- Never delete a row: move removed features to the `## Removed` table with a date and reason, and
+  confirm with the user before removing or changing specced behaviour they didn't ask to change.
+- Run `python3 scripts/check_spec.py --base main` before finishing.
+- Refactors, styling, dependency bumps and test-only changes need no spec edit.
