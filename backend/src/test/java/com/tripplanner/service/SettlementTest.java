@@ -79,7 +79,7 @@ class SettlementTest {
 
     private void expense(String title, double amount, String category, TripMember payer) {
         tripService.addExpense(trip.getId(), owner, new CreateExpenseRequest(
-                title, amount, "USD", category, LocalDateTime.now(), payer.getId()));
+                title, amount, "USD", category, LocalDateTime.now(), payer.getId(), null));
     }
 
     private MemberBalance balanceOf(SettlementResponse settlement, String name) {
