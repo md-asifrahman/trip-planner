@@ -2,7 +2,7 @@ name: Security
 
 on:
   push:
-    branches: [main, security-hardening]
+    branches: [main, dev, security-hardening]
   pull_request:
   schedule:
     # Weekly, so newly published advisories surface without a code change.
