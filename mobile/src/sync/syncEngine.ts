@@ -346,11 +346,13 @@ async function pushDirtyRows(): Promise<number> {
     time: string | null;
     notes: string | null;
     address: string | null;
+    lat: number | null;
+    lng: number | null;
     cost: number | null;
     position: number;
   }>(
     `SELECT a.id, a.server_id, t.server_id AS trip_server_id, d.server_id AS day_server_id,
-            a.title, a.category, a.time, a.notes, a.address, a.cost, a.position
+            a.title, a.category, a.time, a.notes, a.address, a.lat, a.lng, a.cost, a.position
        FROM activities a
        JOIN days d ON d.id = a.day_id
        JOIN trips t ON t.id = d.trip_id
@@ -364,6 +366,9 @@ async function pushDirtyRows(): Promise<number> {
         time: row.time,
         notes: row.notes,
         address: row.address,
+        // Not editable on the device, but the server clears whatever is left out.
+        lat: row.lat,
+        lng: row.lng,
         cost: row.cost,
         position: row.position,
         dayId: row.day_server_id,

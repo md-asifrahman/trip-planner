@@ -251,12 +251,18 @@ export type UpdateDayRequest = {
   position?: number | null;
 };
 
+/**
+ * Full replacement of an activity. The server clears every optional field (time, notes, address,
+ * lat/lng, cost) that is missing or null, so always send the row's current values.
+ */
 export type UpdateActivityRequest = {
   title?: string | null;
   category?: string | null;
   time?: string | null;
   notes?: string | null;
   address?: string | null;
+  lat?: number | null;
+  lng?: number | null;
   cost?: number | null;
   position?: number | null;
   dayId?: string | null;

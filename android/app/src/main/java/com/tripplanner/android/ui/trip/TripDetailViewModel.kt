@@ -8,7 +8,6 @@ import com.tripplanner.android.data.remote.CreateActivityRequest
 import com.tripplanner.android.data.remote.CreateExpenseRequest
 import com.tripplanner.android.data.remote.SettlementResponse
 import com.tripplanner.android.data.remote.TripDetail
-import com.tripplanner.android.data.remote.UpdateActivityRequest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -78,9 +77,18 @@ class TripDetailViewModel(app: Application) : AndroidViewModel(app) {
             )
         }
 
-    /** Moves an activity up or down within its day by rewriting its position. */
-    fun moveActivity(activityId: String, newPosition: Int) = mutate { id ->
-        repo.updateActivity(id, activityId, UpdateActivityRequest(position = newPosition))
+    /**
+     * Moves an activity to [newIndex] within its day. Sends the day's full order through the reorder
+     * endpoint: an activity update would clear every field it omits, and setting one position would
+     * leave the displaced neighbour sharing it.
+     */
+    fun moveActivity(dayId: String, activityId: String, newIndex: Int) = mutate { id ->
+        val day = _state.value.trip?.days?.firstOrNull { it.id == dayId } ?: return@mutate
+        val ordered = day.activities.sortedBy { it.position }.map { it.id }.toMutableList()
+        val from = ordered.indexOf(activityId)
+        if (from < 0 || newIndex !in ordered.indices || newIndex == from) return@mutate
+        ordered.add(newIndex, ordered.removeAt(from))
+        repo.reorderActivities(id, dayId, ordered)
     }
 
     fun deleteActivity(activityId: String) = mutate { id -> repo.deleteActivity(id, activityId) }

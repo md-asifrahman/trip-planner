@@ -184,7 +184,7 @@ fun TripDetailScreen(
 private fun ItineraryTab(
     state: TripDetailState,
     onAddActivity: (DayResponse) -> Unit,
-    onMoveActivity: (String, Int) -> Unit,
+    onMoveActivity: (dayId: String, activityId: String, newIndex: Int) -> Unit,
     onDeleteActivity: (String) -> Unit,
     onDeleteDay: (String) -> Unit
 ) {
@@ -263,8 +263,8 @@ private fun ItineraryTab(
                                 canEdit = state.canEdit,
                                 canMoveUp = index > 0,
                                 canMoveDown = index < activities.lastIndex,
-                                onMoveUp = { onMoveActivity(activity.id, index - 1) },
-                                onMoveDown = { onMoveActivity(activity.id, index + 1) },
+                                onMoveUp = { onMoveActivity(day.id, activity.id, index - 1) },
+                                onMoveDown = { onMoveActivity(day.id, activity.id, index + 1) },
                                 onDelete = { onDeleteActivity(activity.id) }
                             )
                         }
