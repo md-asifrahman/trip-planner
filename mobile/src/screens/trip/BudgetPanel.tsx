@@ -5,7 +5,7 @@ import type { LocalExpense, LocalTripDetail } from '../../db/models';
 import * as repo from '../../db/repository';
 import { Button, Card, Field, ProgressBar, Segmented } from '../../ui/components';
 import { theme } from '../../ui/theme';
-import { formatMoney, formatSignedMoney, nowLocalDateTime } from '../../util/format';
+import { MAX_AMOUNT, formatMoney, formatSignedMoney, nowLocalDateTime } from '../../util/format';
 import { computeSettlement } from '../../util/settlement';
 
 import { FormSheet, RowAction, panelStyles } from './shared';
@@ -251,7 +251,9 @@ function ExpenseForm({
   }, [form, members]);
 
   const parsedAmount = Number.parseFloat(amount);
-  const valid = title.trim().length > 0 && Number.isFinite(parsedAmount) && parsedAmount > 0;
+  const tooLarge = Number.isFinite(parsedAmount) && parsedAmount > MAX_AMOUNT;
+  const valid =
+    title.trim().length > 0 && Number.isFinite(parsedAmount) && parsedAmount > 0 && !tooLarge;
 
   return (
     <FormSheet
@@ -278,6 +280,7 @@ function ExpenseForm({
         value={amount}
         onChangeText={setAmount}
         keyboardType="decimal-pad"
+        hint={tooLarge ? `Amount can't be more than ${formatMoney(MAX_AMOUNT)}.` : undefined}
       />
 
       <View style={panelStyles.fieldGroup}>

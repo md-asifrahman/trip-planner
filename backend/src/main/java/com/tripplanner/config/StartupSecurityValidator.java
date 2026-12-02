@@ -88,9 +88,14 @@ public class StartupSecurityValidator implements ApplicationListener<Application
         }
 
         if (security.isProduction()) {
-            if (allowedOrigins != null && allowedOrigins.contains("http://")
-                    && !allowedOrigins.contains("http://localhost")) {
-                failures.add("CLIENT_ORIGIN must use https in production");
+            if (allowedOrigins != null) {
+                // Checked per entry: one localhost entry must not excuse another plain-http origin.
+                for (String origin : allowedOrigins.split(",")) {
+                    String o = origin.trim().toLowerCase(java.util.Locale.ROOT);
+                    if (o.startsWith("http://") && !isLoopbackOrigin(o)) {
+                        failures.add("CLIENT_ORIGIN must use https in production (" + o + ")");
+                    }
+                }
             }
             if (databasePassword == null || databasePassword.isBlank()) {
                 failures.add("DATABASE_PASSWORD must be set in production");
@@ -128,5 +133,9 @@ public class StartupSecurityValidator implements ApplicationListener<Application
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 unavailable", e);
         }
+    }
+
+    private static boolean isLoopbackOrigin(String origin) {
+        return origin.matches("http://(localhost|127\\.0\\.0\\.1|\\[::1])(:\\d+)?/?");
     }
 }

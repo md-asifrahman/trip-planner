@@ -13,7 +13,8 @@ import { PackingPanel } from "@/components/PackingPanel";
 import { NotesPanel } from "@/components/NotesPanel";
 import { MembersPanel } from "@/components/MembersPanel";
 import { WeatherPanel } from "@/components/WeatherPanel";
-import { api } from "@/lib/api";
+import { ApiError, api } from "@/lib/api";
+import { coverBackground } from "@/lib/cover";
 import { useAuth } from "@/lib/auth";
 import { useTripSocket } from "@/lib/useTripSocket";
 import type { TripDetail, TripLifecycleStatus } from "@/lib/types";
@@ -98,6 +99,8 @@ function TripInner() {
   const [trip, setTrip] = useState<TripDetail | null>(null);
   const [tab, setTab] = useState<Tab>("Itinerary");
   const [error, setError] = useState("");
+  // Set when the trip was deleted or the user lost access while it was open.
+  const [gone, setGone] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [postponeOpen, setPostponeOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -114,8 +117,17 @@ function TripInner() {
     try {
       const data = await api<TripDetail>(`/api/trips/${tripId}`, {}, token);
       setTrip(data);
+      setGone(false);
       setError("");
     } catch (err) {
+      if (err instanceof ApiError && (err.status === 403 || err.status === 404)) {
+        // Drop the stale copy so no edit controls stay on screen for a trip we can no longer use.
+        setTrip(null);
+        setGone(true);
+        setEditOpen(false);
+        setPostponeOpen(false);
+        return;
+      }
       setError(err instanceof Error ? err.message : "Failed to load trip");
     }
   }, [token, tripId]);
@@ -257,6 +269,25 @@ function TripInner() {
     }
   }
 
+  if (gone) {
+    return (
+      <div>
+        <Nav />
+        <main className="mx-auto max-w-6xl px-4 py-8">
+          <div className="panel p-6 sm:p-8">
+            <h1 className="display text-3xl">{t("This trip is not available")}</h1>
+            <p className="muted mt-2">
+              {t("It may have been deleted, or you no longer have access to it.")}
+            </p>
+            <Link href="/dashboard" className="btn btn-primary mt-5">
+              {t("← Back to trips")}
+            </Link>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
   if (!trip && !error) {
     return (
       <div>
@@ -287,7 +318,7 @@ function TripInner() {
           <div
             className="relative min-h-[200px] bg-cover bg-center p-6 text-white sm:min-h-[240px] sm:p-8"
             style={{
-              backgroundImage: `linear-gradient(120deg, rgba(7,21,26,0.72), rgba(13,148,136,0.4)), url(${trip.coverUrl || "https://images.unsplash.com/photo-1488646953014-85cb44e25828?w=1200&q=80"})`,
+              backgroundImage: `linear-gradient(120deg, rgba(7,21,26,0.72), rgba(13,148,136,0.4)), ${coverBackground(trip.coverUrl)}`,
             }}
           >
             <div className="flex flex-wrap items-start justify-between gap-4">

@@ -1,6 +1,7 @@
 package com.tripplanner.exception;
 
 import com.tripplanner.security.RequestIdFilter;
+import com.tripplanner.security.RequestSizeLimitFilter;
 import com.tripplanner.security.SecurityAuditLogger;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
@@ -69,6 +70,12 @@ public class GlobalExceptionHandler {
             HttpMediaTypeNotSupportedException.class
     })
     public ResponseEntity<Map<String, String>> handleBadRequest(Exception ex) {
+        for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
+            if (cause instanceof RequestSizeLimitFilter.RequestBodyTooLargeException) {
+                return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
+                        .body(Map.of("message", "Request body is too large."));
+            }
+        }
         return ResponseEntity.badRequest().body(Map.of("message", "Request could not be processed"));
     }
 

@@ -229,8 +229,23 @@ public class AuthService {
         return toUser(user);
     }
 
+    /**
+     * Re-reads the signed-in account inside the caller's transaction.
+     *
+     * <p>The {@code User} in the security context was loaded by the authentication filter before
+     * this transaction began, so it is detached and may be stale. Saving it would {@code merge}
+     * every one of its fields back over the row, which can silently undo a password reset, a
+     * sign-out-everywhere or an admin freeze that committed in the meantime. Mutations must
+     * therefore work on a fresh, managed copy.
+     */
+    private User reload(User principal) {
+        return userRepository.findById(principal.getId())
+                .orElseThrow(() -> new ApiException("Session is no longer valid", HttpStatus.UNAUTHORIZED));
+    }
+
     @Transactional
-    public UserResponse updateProfile(User user, UpdateProfileRequest request) {
+    public UserResponse updateProfile(User principal, UpdateProfileRequest request) {
+        User user = reload(principal);
         requireNotFrozen(user, "You can view but cannot edit your profile.");
         user.setName(requireName(request.name()));
 
@@ -249,7 +264,7 @@ public class AuthService {
             }
         }
 
-        userRepository.save(user);
+        userRepository.saveAndFlush(user);
         return toUser(user);
     }
 
@@ -260,7 +275,8 @@ public class AuthService {
      * the caller's own session survives without weakening revocation.
      */
     @Transactional
-    public AuthResponse changePassword(User user, ChangePasswordRequest request) {
+    public AuthResponse changePassword(User principal, ChangePasswordRequest request) {
+        User user = reload(principal);
         requireNotFrozen(user, "You cannot change your password.");
 
         boolean hasPassword = hasPassword(user);
@@ -295,7 +311,8 @@ public class AuthService {
 
     /** Links a Google identity to the signed-in account, re-authenticating with the password. */
     @Transactional
-    public UserResponse linkGoogle(User user, LinkGoogleRequest request) {
+    public UserResponse linkGoogle(User principal, LinkGoogleRequest request) {
+        User user = reload(principal);
         requireNotFrozen(user, "You cannot change sign-in methods.");
         requireGoogleSignInAvailable();
         requireReauthentication(user, request.currentPassword());
@@ -323,7 +340,8 @@ public class AuthService {
 
     /** Disconnects Google sign-in, refusing when it is the account's only login method. */
     @Transactional
-    public UserResponse unlinkGoogle(User user, UnlinkGoogleRequest request) {
+    public UserResponse unlinkGoogle(User principal, UnlinkGoogleRequest request) {
+        User user = reload(principal);
         requireNotFrozen(user, "You cannot change sign-in methods.");
 
         if (user.getGoogleId() == null) {
@@ -344,7 +362,8 @@ public class AuthService {
 
     /** Signs the account out everywhere by invalidating all issued access tokens. */
     @Transactional
-    public void revokeAllSessions(User user) {
+    public void revokeAllSessions(User principal) {
+        User user = reload(principal);
         user.revokeExistingSessions();
         userRepository.saveAndFlush(user);
         audit.sessionsRevoked(user.getId(), "user-logout-all");

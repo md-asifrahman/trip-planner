@@ -5,7 +5,7 @@ import type { LocalActivity, LocalDay, LocalTripDetail } from '../../db/models';
 import * as repo from '../../db/repository';
 import { Button, Card, DateField, EmptyState, Field, Segmented, TimeField } from '../../ui/components';
 import { theme } from '../../ui/theme';
-import { formatDate, formatMoney } from '../../util/format';
+import { formatDate, formatMoney, todayLocalDate } from '../../util/format';
 
 import { FormSheet, RowAction, panelStyles } from './shared';
 
@@ -247,7 +247,7 @@ function DayForm({
       setDate(form.day.date ?? '');
       setTitle(form.day.title ?? '');
     } else {
-      setDate(defaultDate ?? new Date().toISOString().slice(0, 10));
+      setDate(defaultDate ?? todayLocalDate());
       setTitle('');
     }
   }, [form, defaultDate]);

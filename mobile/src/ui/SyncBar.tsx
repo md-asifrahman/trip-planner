@@ -13,7 +13,7 @@ import { theme } from './theme';
  */
 export default function SyncBar({ onLogin }: { onLogin: () => void }) {
   const { user } = useAuth();
-  const { online, syncing, pending, error } = useSync();
+  const { online, syncing, pending, error, notice, dismissNotice } = useSync();
 
   if (!user) {
     return (
@@ -58,6 +58,17 @@ export default function SyncBar({ onLogin }: { onLogin: () => void }) {
     );
   }
 
+  if (notice) {
+    return (
+      <Pressable onPress={dismissNotice} style={[styles.bar, styles.errorBar]}>
+        <Text style={[styles.errorText, styles.flex]} numberOfLines={3}>
+          {notice}
+        </Text>
+        <Text style={styles.dismiss}>Dismiss</Text>
+      </Pressable>
+    );
+  }
+
   if (pending > 0) {
     return (
       <View style={[styles.bar, styles.neutralBar]}>
@@ -94,4 +105,5 @@ const styles = StyleSheet.create({
   offlineText: { ...theme.type.caption, color: '#92400E', fontWeight: '600' },
   errorBar: { backgroundColor: theme.colors.dangerSoft },
   errorText: { ...theme.type.caption, color: theme.colors.dangerDark },
+  dismiss: { ...theme.type.label, color: theme.colors.dangerDark },
 });

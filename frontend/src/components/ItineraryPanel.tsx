@@ -70,6 +70,9 @@ export function ItineraryPanel({ trip, token, canEdit, onChanged }: Props) {
   const [query, setQuery] = useState("");
   const [places, setPlaces] = useState<Array<{ name: string; lat: number; lng: number }>>([]);
   const [form, setForm] = useState(emptyForm);
+  const [error, setError] = useState("");
+  const [modalError, setModalError] = useState("");
+  const [saving, setSaving] = useState(false);
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
@@ -99,6 +102,7 @@ export function ItineraryPanel({ trip, token, canEdit, onChanged }: Props) {
 
   function closeModal() {
     setModalOpen(false);
+    setModalError("");
     setEditingId(null);
     setShowMapPicker(false);
     setForm(emptyForm);
@@ -107,6 +111,7 @@ export function ItineraryPanel({ trip, token, canEdit, onChanged }: Props) {
   }
 
   function openAddModal() {
+    setModalError("");
     setEditingId(null);
     setForm(emptyForm);
     setShowMapPicker(false);
@@ -116,6 +121,7 @@ export function ItineraryPanel({ trip, token, canEdit, onChanged }: Props) {
   }
 
   function openEditModal(activity: Activity) {
+    setModalError("");
     setEditingId(activity.id);
     setForm({
       title: activity.title || "",
@@ -154,14 +160,24 @@ export function ItineraryPanel({ trip, token, canEdit, onChanged }: Props) {
   }
 
   async function addDay() {
-    await api(`/api/trips/${trip.id}/days`, { method: "POST", body: JSON.stringify({ title: `Day ${trip.days.length + 1}` }) }, token);
-    onChanged();
+    setError("");
+    try {
+      await api(`/api/trips/${trip.id}/days`, { method: "POST", body: JSON.stringify({ title: `Day ${trip.days.length + 1}` }) }, token);
+      onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not add day");
+    }
   }
 
   async function removeDay(dayId: string) {
     if (!confirm(t("Delete this day and its activities?"))) return;
-    await api(`/api/trips/${trip.id}/days/${dayId}`, { method: "DELETE" }, token);
-    onChanged();
+    setError("");
+    try {
+      await api(`/api/trips/${trip.id}/days/${dayId}`, { method: "DELETE" }, token);
+      onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete day");
+    }
   }
 
   async function search() {
@@ -183,20 +199,34 @@ export function ItineraryPanel({ trip, token, canEdit, onChanged }: Props) {
 
   async function saveActivity(e: React.FormEvent) {
     e.preventDefault();
-    if (!day) return;
+    if (!day || saving) return;
     const body = activityPayload();
-    if (editingId) {
-      await api(`/api/trips/${trip.id}/activities/${editingId}`, { method: "PUT", body: JSON.stringify(body) }, token);
-    } else {
-      await api(`/api/trips/${trip.id}/days/${day.id}/activities`, { method: "POST", body: JSON.stringify(body) }, token);
+    setModalError("");
+    setSaving(true);
+    try {
+      if (editingId) {
+        await api(`/api/trips/${trip.id}/activities/${editingId}`, { method: "PUT", body: JSON.stringify(body) }, token);
+      } else {
+        await api(`/api/trips/${trip.id}/days/${day.id}/activities`, { method: "POST", body: JSON.stringify(body) }, token);
+      }
+      closeModal();
+      onChanged();
+    } catch (err) {
+      // Keep the modal open with what was typed so the user can retry.
+      setModalError(err instanceof Error ? err.message : "Could not save stop");
+    } finally {
+      setSaving(false);
     }
-    closeModal();
-    onChanged();
   }
 
   async function deleteActivity(id: string) {
-    await api(`/api/trips/${trip.id}/activities/${id}`, { method: "DELETE" }, token);
-    onChanged();
+    setError("");
+    try {
+      await api(`/api/trips/${trip.id}/activities/${id}`, { method: "DELETE" }, token);
+      onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete stop");
+    }
   }
 
   async function onDragEnd(event: DragEndEvent) {
@@ -206,12 +236,19 @@ export function ItineraryPanel({ trip, token, canEdit, onChanged }: Props) {
     const oldIndex = activities.findIndex((a) => a.id === active.id);
     const newIndex = activities.findIndex((a) => a.id === over.id);
     const next = arrayMove(activities, oldIndex, newIndex);
-    await api(
-      `/api/trips/${trip.id}/days/${day.id}/activities/reorder`,
-      { method: "PUT", body: JSON.stringify({ orderedIds: next.map((a) => a.id) }) },
-      token
-    );
-    onChanged();
+    setError("");
+    // The list is rendered from the trip itself (no optimistic copy), so a failed reorder simply
+    // leaves the previous order on screen.
+    try {
+      await api(
+        `/api/trips/${trip.id}/days/${day.id}/activities/reorder`,
+        { method: "PUT", body: JSON.stringify({ orderedIds: next.map((a) => a.id) }) },
+        token
+      );
+      onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not reorder stops");
+    }
   }
 
   return (
@@ -250,6 +287,8 @@ export function ItineraryPanel({ trip, token, canEdit, onChanged }: Props) {
       </aside>
 
       <section className="panel p-4 sm:p-5">
+        {/* Fallback messages are stored in English and translated here; API messages pass through unchanged. */}
+        {error && <p className="mb-3 text-sm text-red-600">{t(error)}</p>}
         {!day ? (
           <p className="muted">{t("Add a day to start building your itinerary.")}</p>
         ) : (
@@ -433,11 +472,12 @@ export function ItineraryPanel({ trip, token, canEdit, onChanged }: Props) {
               value={form.notes}
               onChange={(e) => setForm({ ...form, notes: e.target.value })}
             />
+            {modalError && <p className="mt-3 text-sm text-red-600">{t(modalError)}</p>}
             <div className="mt-5 flex justify-end gap-2">
               <button type="button" className="btn btn-ghost" onClick={closeModal}>
                 {t("Cancel")}
               </button>
-              <button type="submit" className="btn btn-primary">
+              <button type="submit" className="btn btn-primary" disabled={saving}>
                 {isEditing ? t("Update stop") : t("Save stop")}
               </button>
             </div>

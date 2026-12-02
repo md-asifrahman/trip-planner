@@ -17,6 +17,7 @@ import {
   type SplitMember,
 } from "@/lib/expense-split";
 import { useT } from "@/lib/i18n";
+import { AMOUNT_TOO_LARGE, MAX_AMOUNT } from "@/lib/amount";
 
 function uid() {
   return crypto.randomUUID();
@@ -108,6 +109,10 @@ export function SplitEditor({
       setError(t("Enter an amount greater than 0"));
       return;
     }
+    if (amount > MAX_AMOUNT) {
+      setError(t(AMOUNT_TOO_LARGE));
+      return;
+    }
     const payer = paidById || draft.members[0]?.id;
     if (!payer) {
       setError(t("Choose who paid"));
@@ -142,7 +147,9 @@ export function SplitEditor({
         window.setTimeout(() => setSavedFlash(false), 1400);
       } else {
         const saved = await createExpenseSplit(token, draft, t("Untitled split"));
-        if (persistLocal) clearSplitDraft();
+        // Always drop the device draft once it is saved, even when signed in (it may have been
+        // kept after a failed auto-save at login); otherwise the next login would save it again.
+        clearSplitDraft();
         router.replace(`/split/${saved.id}`);
       }
     } catch (err) {
@@ -256,6 +263,7 @@ export function SplitEditor({
             className="field"
             type="number"
             min="0"
+            max={MAX_AMOUNT}
             step="0.01"
             placeholder={t("Amount")}
             value={expenseAmount}

@@ -3,6 +3,8 @@ package com.tripplanner.service;
 import com.cloudinary.Cloudinary;
 import com.cloudinary.utils.ObjectUtils;
 import com.tripplanner.exception.ApiException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -10,6 +12,8 @@ import java.util.Map;
 
 @Service
 public class CloudinaryService {
+
+    private static final Logger log = LoggerFactory.getLogger(CloudinaryService.class);
 
     private final Cloudinary cloudinary;
     private final String folder;
@@ -68,7 +72,11 @@ public class CloudinaryService {
         } catch (ApiException ex) {
             throw ex;
         } catch (Exception ex) {
-            throw ApiException.badRequest("Could not upload image: " + safeMessage(ex));
+            // The provider's message can contain account or request details (SEC-11): log it here
+            // and give the client a fixed message.
+            log.warn("event=avatar.upload.failed userId={} type={} detail={}",
+                    userId, ex.getClass().getSimpleName(), safeMessage(ex));
+            throw ApiException.badRequest("Could not upload image. Please try another photo.");
         }
     }
 

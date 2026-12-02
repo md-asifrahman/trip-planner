@@ -5,7 +5,7 @@ import type { LocalMember, LocalTripDetail } from '../../db/models';
 import * as repo from '../../db/repository';
 import { Button, Card, Chip, EmptyState, Field, Segmented } from '../../ui/components';
 import { theme } from '../../ui/theme';
-import { formatMoney } from '../../util/format';
+import { MAX_AMOUNT, formatMoney } from '../../util/format';
 
 import { FormSheet, RowAction, panelStyles } from './shared';
 
@@ -156,7 +156,8 @@ function MemberForm({
   }, [form]);
 
   const parsedAdvance = Number.parseFloat(advance);
-  const valid = name.trim().length > 0 || email.trim().length > 0;
+  const advanceTooLarge = Number.isFinite(parsedAdvance) && parsedAdvance > MAX_AMOUNT;
+  const valid = (name.trim().length > 0 || email.trim().length > 0) && !advanceTooLarge;
 
   return (
     <FormSheet
@@ -195,7 +196,11 @@ function MemberForm({
           value={advance}
           onChangeText={setAdvance}
           keyboardType="decimal-pad"
-          hint="Money they put in up front. Recorded as an advance expense in the budget."
+          hint={
+            advanceTooLarge
+              ? `Advance can't be more than ${formatMoney(MAX_AMOUNT)}.`
+              : 'Money they put in up front. Recorded as an advance expense in the budget.'
+          }
         />
       ) : null}
     </FormSheet>

@@ -18,14 +18,21 @@ export function WeatherPanel({
   points: Point[];
 }) {
   const [days, setDays] = useState<Array<{ date: string; label: string; max: number; min: number }>>([]);
+  const [failed, setFailed] = useState(false);
   const t = useT();
   const { lang } = useLanguage();
+
+  // Keyed on rounded coordinates rather than the `points` array, which is rebuilt on every trip
+  // reload (each live update), so the forecast is only refetched when the location really moves.
+  const round = (v: number | null | undefined) => (v == null ? null : Math.round(v * 100) / 100);
+  const queryLat = round(centerLat ?? points[0]?.lat);
+  const queryLng = round(centerLng ?? points[0]?.lng);
 
   useEffect(() => {
     let cancelled = false;
     async function run() {
-      let lat = centerLat ?? points[0]?.lat;
-      let lng = centerLng ?? points[0]?.lng;
+      let lat = queryLat;
+      let lng = queryLng;
       if (lat == null || lng == null) {
         const found = await searchPlaces(destination);
         if (found[0]) {
@@ -35,7 +42,11 @@ export function WeatherPanel({
       }
       if (lat == null || lng == null) return;
       const data = await fetchWeather(lat, lng);
-      if (!data || cancelled) return;
+      if (cancelled) return;
+      if (!data) {
+        setFailed(true);
+        return;
+      }
       const next = data.daily.time.map((date: string, i: number) => ({
         date,
         label: weatherLabel(data.daily.weathercode[i]),
@@ -43,12 +54,23 @@ export function WeatherPanel({
         min: data.daily.temperature_2m_min[i],
       }));
       setDays(next);
+      setFailed(false);
     }
-    run();
+    run().catch(() => {
+      if (!cancelled) setFailed(true);
+    });
     return () => {
       cancelled = true;
     };
-  }, [destination, centerLat, centerLng, points]);
+  }, [destination, queryLat, queryLng]);
+
+  if (failed && days.length === 0) {
+    return (
+      <div className="no-print panel p-4">
+        <p className="muted text-sm">{t("Weather forecast is unavailable right now.")}</p>
+      </div>
+    );
+  }
 
   if (days.length === 0) return null;
 

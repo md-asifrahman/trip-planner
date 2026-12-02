@@ -2,7 +2,7 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { api, setUnauthorizedHandler } from "./api";
+import { ApiError, api, setUnauthorizedHandler } from "./api";
 import type { User } from "./types";
 
 type AuthState = {
@@ -50,9 +50,14 @@ export const useAuth = create<AuthState>()(
           const user = await api<User>("/api/auth/me", {}, token);
           set({ user });
           return user;
-        } catch {
-          set({ token: null, user: null });
-          return null;
+        } catch (err) {
+          // Only a 401 means the session is gone. A network error, timeout or 5xx keeps the
+          // session and the cached user so a flaky connection does not sign anyone out.
+          if (err instanceof ApiError && err.isUnauthorized) {
+            set({ token: null, user: null });
+            return null;
+          }
+          return get().user;
         }
       },
       login: async (email, password) => {

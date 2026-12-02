@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import type { Settlement, TripDetail, User } from "@/lib/types";
 import { fillTemplate } from "@/lib/expense-split";
 import { useIntlLocale, useT } from "@/lib/i18n";
+import { AMOUNT_TOO_LARGE, MAX_AMOUNT } from "@/lib/amount";
 
 /** Display labels for the category values the API stores; the values themselves are sent unchanged. */
 const CATEGORY_LABELS: Record<string, string> = {
@@ -134,6 +135,10 @@ export function BudgetPanel({
   async function add(e: FormEvent) {
     e.preventDefault();
     setError("");
+    if (Number(form.amount) > MAX_AMOUNT) {
+      setError(AMOUNT_TOO_LARGE);
+      return;
+    }
     try {
       await api(
         `/api/trips/${trip.id}/expenses`,
@@ -256,6 +261,7 @@ export function BudgetPanel({
                 required
                 type="number"
                 min="0.01"
+                max={MAX_AMOUNT}
                 step="0.01"
                 placeholder={t("Amount")}
                 value={form.amount}

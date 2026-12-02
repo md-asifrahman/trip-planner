@@ -1,10 +1,17 @@
 package com.tripplanner.model;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.DynamicUpdate;
 import java.time.Instant;
 
+/**
+ * {@code @DynamicUpdate}: an UPDATE writes only the columns that changed. Concurrent writers that
+ * touch different fields (a profile edit and a password reset, say) therefore cannot overwrite each
+ * other's columns with the values they happened to load.
+ */
 @Entity
 @Table(name = "users")
+@DynamicUpdate
 public class User {
 
     @Id

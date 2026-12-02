@@ -218,17 +218,14 @@ export const api = {
   deleteDay: (tripId: string, dayId: string) =>
     request<void>(`api/trips/${tripId}/days/${dayId}`, { method: 'DELETE' }),
 
+  /** Days listed come first in this order; any the list leaves out follow in their current order. */
+  reorderDays: (tripId: string, orderedIds: string[]) =>
+    request<unknown>(`api/trips/${tripId}/days/reorder`, { method: 'PUT', body: { orderedIds } }),
+
   createActivity: (tripId: string, dayId: string, body: CreateActivityRequest) =>
     request<ActivityResponse>(`api/trips/${tripId}/days/${dayId}/activities`, {
       method: 'POST',
       body,
-    }),
-
-  /** Moving an activity is just a position update — the same call a drag gesture would make. */
-  moveActivity: (tripId: string, activityId: string, position: number) =>
-    request<ActivityResponse>(`api/trips/${tripId}/activities/${activityId}`, {
-      method: 'PUT',
-      body: { position },
     }),
 
   updateActivity: (tripId: string, activityId: string, body: UpdateActivityRequest) =>
@@ -239,6 +236,13 @@ export const api = {
 
   deleteActivity: (tripId: string, activityId: string) =>
     request<void>(`api/trips/${tripId}/activities/${activityId}`, { method: 'DELETE' }),
+
+  /** Same rules as `reorderDays`, for the activities of one day. */
+  reorderActivities: (tripId: string, dayId: string, orderedIds: string[]) =>
+    request<unknown>(`api/trips/${tripId}/days/${dayId}/activities/reorder`, {
+      method: 'PUT',
+      body: { orderedIds },
+    }),
 
   // ---------------------------------------------------------------- expenses
   createExpense: (tripId: string, body: CreateExpenseRequest) =>

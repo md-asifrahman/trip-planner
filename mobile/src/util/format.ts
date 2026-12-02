@@ -87,6 +87,14 @@ export function formatSignedMoney(amount: number, currency?: string | null): str
   return `${amount < 0 ? '-' : '+'}${formatMoney(Math.abs(amount), currency)}`;
 }
 
+/** The largest expense or advance amount the backend accepts. */
+export const MAX_AMOUNT = 1_000_000_000;
+
+/** Today's calendar date on this device, e.g. `2026-08-17`. `toISOString()` would give UTC's. */
+export function todayLocalDate(): string {
+  return nowLocalDateTime().slice(0, 10);
+}
+
 /** `LocalDateTime` the backend accepts, e.g. `2026-08-17T14:05:00`. */
 export function nowLocalDateTime(): string {
   const d = new Date();

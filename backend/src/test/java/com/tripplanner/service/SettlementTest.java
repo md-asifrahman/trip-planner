@@ -173,8 +173,8 @@ class SettlementTest {
                 })
                 .sum();
 
-        // Rounding to cents means "zero" is within a cent per member, not exactly 0.
-        assertThat(afterTransfers).isCloseTo(0.0, within(0.03));
+        // Settlement is computed in whole cents, so the transfers discharge every balance exactly.
+        assertThat(afterTransfers).isCloseTo(0.0, within(1e-9));
         // n members can always be settled in at most n-1 transfers.
         assertThat(settlement.transfers()).hasSizeLessThanOrEqualTo(2);
     }
@@ -193,7 +193,7 @@ class SettlementTest {
         SettlementResponse settlement = tripService.getSettlement(trip.getId(), owner);
 
         double sum = settlement.balances().stream().mapToDouble(MemberBalance::net).sum();
-        assertThat(sum).isCloseTo(0.0, within(0.02));
+        assertThat(sum).isCloseTo(0.0, within(1e-9));
         assertThat(settlement.total()).isCloseTo(95.55, within(0.001));
     }
 
@@ -211,5 +211,27 @@ class SettlementTest {
 
         assertThat(settlement.advancesTotal()).isEqualTo(120.0);
         assertThat(settlement.otherTotal()).isEqualTo(0.0);
+    }
+
+    @Test
+    @DisplayName("an amount that does not divide evenly leaves no cent unsettled")
+    void unevenSplitSettlesToTheCent() {
+        TripMember ownerMember = tripMemberRepository.findByTripIdAndUserId(trip.getId(), owner.getId()).orElseThrow();
+        addMember(persistUser("bob"), MemberRole.EDITOR);
+        addMember(persistUser("cara"), MemberRole.EDITOR);
+
+        expense("Dinner", 100, "food", ownerMember);
+
+        SettlementResponse settlement = tripService.getSettlement(trip.getId(), owner);
+
+        long netCents = settlement.balances().stream().mapToLong(b -> Math.round(b.net() * 100)).sum();
+        assertThat(netCents).isZero();
+        long shareCents = settlement.balances().stream().mapToLong(b -> Math.round(b.share() * 100)).sum();
+        assertThat(shareCents).isEqualTo(10_000);
+        long transferredCents = settlement.transfers().stream().mapToLong(t -> Math.round(t.amount() * 100)).sum();
+        MemberBalance payer = settlement.balances().stream()
+                .filter(b -> b.memberId().equals(ownerMember.getId())).findFirst().orElseThrow();
+        // Everything the payer is owed is suggested as a transfer: nothing is left over.
+        assertThat(transferredCents).isEqualTo(Math.round(payer.net() * 100));
     }
 }

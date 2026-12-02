@@ -4,6 +4,9 @@ export const trip: Record<string, string> = {
   "Loading map…": "ম্যাপ লোড হচ্ছে…",
   "Loading trip…": "ট্রিপ লোড হচ্ছে…",
   "Failed to load trip": "ট্রিপ লোড করা যায়নি",
+  "This trip is not available": "এই ট্রিপটি আর পাওয়া যাচ্ছে না",
+  "It may have been deleted, or you no longer have access to it.":
+    "ট্রিপটি হয়তো মুছে ফেলা হয়েছে, অথবা এতে আপনার আর প্রবেশাধিকার নেই।",
   "Could not update trip": "ট্রিপ আপডেট করা যায়নি",
   "Could not update status": "স্ট্যাটাস আপডেট করা যায়নি",
   "Could not delete trip": "ট্রিপ মুছে ফেলা যায়নি",
@@ -84,6 +87,7 @@ export const trip: Record<string, string> = {
   toiletries: "প্রসাধনী",
   electronics: "ইলেকট্রনিক্স",
   documents: "কাগজপত্র",
+  Idea: "আইডিয়া",
 
   // Shared trip preview
   "Shared trip not found": "শেয়ার করা ট্রিপটি পাওয়া যায়নি",
@@ -98,6 +102,11 @@ export const trip: Record<string, string> = {
 
   // Itinerary
   "Delete this day and its activities?": "এই দিন এবং এর সব অ্যাক্টিভিটি মুছে ফেলবেন?",
+  "Could not add day": "দিন যোগ করা যায়নি",
+  "Could not delete day": "দিন মুছে ফেলা যায়নি",
+  "Could not save stop": "স্টপ সেভ করা যায়নি",
+  "Could not delete stop": "স্টপ মুছে ফেলা যায়নি",
+  "Could not reorder stops": "স্টপগুলোর ক্রম বদলানো যায়নি",
   Days: "দিনসমূহ",
   "+ Day": "+ দিন",
   "Day {n}": "দিন {n}",
@@ -140,6 +149,9 @@ export const trip: Record<string, string> = {
   Content: "বিষয়বস্তু",
   "Add note": "নোট যোগ করুন",
   "Delete note": "নোট মুছুন",
+  "Enter a note title": "নোটের একটি শিরোনাম লিখুন",
+  "Could not add note": "নোট যোগ করা যায়নি",
+  "Could not delete note": "নোট মুছে ফেলা যায়নি",
 
   // Packing
   "Packing list": "প্যাকিং লিস্ট",
@@ -152,6 +164,10 @@ export const trip: Record<string, string> = {
   Documents: "কাগজপত্র",
   Add: "যোগ করুন",
   "{category} ×{quantity}": "{category} ×{quantity}",
+  "Enter an item name": "জিনিসের নাম লিখুন",
+  "Could not add item": "জিনিস যোগ করা যায়নি",
+  "Could not update item": "জিনিস আপডেট করা যায়নি",
+  "Could not remove item": "জিনিস সরানো যায়নি",
 
   // Weather
   "7-day weather near {destination}": "{destination}-এর কাছাকাছি ৭ দিনের আবহাওয়া",
@@ -163,9 +179,11 @@ export const trip: Record<string, string> = {
   Snow: "তুষারপাত",
   Showers: "দমকা বৃষ্টি",
   Stormy: "ঝড়ো আবহাওয়া",
+  "Weather forecast is unavailable right now.": "এই মুহূর্তে আবহাওয়ার পূর্বাভাস পাওয়া যাচ্ছে না।",
 
   // Members
   "Invite failed": "আমন্ত্রণ পাঠানো যায়নি",
+  "Could not remove member": "সদস্যকে সরানো যায়নি",
   "Guests (name only) are counted in the split but cannot log in. Use Export PDF to share their sheet.":
     "অতিথিদের (শুধু নাম) খরচ ভাগে ধরা হয়, কিন্তু তারা লগ ইন করতে পারেন না। তাদের শিট শেয়ার করতে PDF এক্সপোর্ট ব্যবহার করুন।",
   "Name (required for guests)": "নাম (অতিথির জন্য আবশ্যক)",

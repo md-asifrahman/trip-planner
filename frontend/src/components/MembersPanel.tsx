@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 import type { TripDetail } from "@/lib/types";
 import { ShareLinkPanel } from "@/components/ShareLinkPanel";
 import { useT } from "@/lib/i18n";
+import { AMOUNT_TOO_LARGE, MAX_AMOUNT } from "@/lib/amount";
 
 export function MembersPanel({
   trip,
@@ -29,6 +30,10 @@ export function MembersPanel({
   async function invite(e: FormEvent) {
     e.preventDefault();
     setError("");
+    if (advanceAmount && Number(advanceAmount) > MAX_AMOUNT) {
+      setError(t(AMOUNT_TOO_LARGE));
+      return;
+    }
     try {
       await api(
         `/api/trips/${trip.id}/members`,
@@ -53,8 +58,13 @@ export function MembersPanel({
   }
 
   async function remove(memberId: string) {
-    await api(`/api/trips/${trip.id}/members/${memberId}`, { method: "DELETE" }, token);
-    onChanged();
+    setError("");
+    try {
+      await api(`/api/trips/${trip.id}/members/${memberId}`, { method: "DELETE" }, token);
+      onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("Could not remove member"));
+    }
   }
 
   return (
@@ -89,6 +99,7 @@ export function MembersPanel({
               className="field sm:w-36"
               type="number"
               min="0"
+              max={MAX_AMOUNT}
               step="0.01"
               placeholder={t("Advance")}
               value={advanceAmount}

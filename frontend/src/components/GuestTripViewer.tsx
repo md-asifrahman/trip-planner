@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import type { TripDetail } from "@/lib/types";
 import { useT } from "@/lib/i18n";
+import { coverBackground } from "@/lib/cover";
 
 function MapLoading() {
   const t = useT();
@@ -16,7 +17,7 @@ const TripMap = dynamic(() => import("@/components/TripMap").then((m) => m.TripM
   loading: () => <MapLoading />,
 });
 
-const TABS = ["Itinerary", "Map", "Budget", "Packing", "Notes"] as const;
+const TABS = ["Itinerary", "Map", "Budget", "Packing", "Notes", "Members"] as const;
 type Tab = (typeof TABS)[number];
 
 type Props = {
@@ -85,10 +86,9 @@ export function GuestTripViewer({
         <div
           className="relative min-h-44 bg-cover bg-center px-5 py-8 text-white sm:min-h-52 sm:px-8"
           style={{
-            backgroundImage: `linear-gradient(120deg, rgba(7,21,26,0.72), rgba(13,148,136,0.4)), url(${
-              trip.coverUrl ||
-              "https://images.unsplash.com/photo-1488646953014-85cb44e25828?w=1200&q=80"
-            })`,
+            backgroundImage: `linear-gradient(120deg, rgba(7,21,26,0.72), rgba(13,148,136,0.4)), ${coverBackground(
+              trip.coverUrl
+            )}`,
           }}
         >
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-teal-100">
@@ -266,6 +266,30 @@ export function GuestTripViewer({
               <p className="muted mt-2 whitespace-pre-wrap text-sm">{n.content}</p>
             </article>
           ))}
+        </div>
+      )}
+
+      {tab === "Members" && (
+        <div className="panel p-5">
+          {/* Shared trips carry no member emails or user ids: only names, roles and whether they have an account. */}
+          <ul className="space-y-2">
+            {trip.members.map((m) => (
+              <li
+                key={m.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--line)] px-3 py-2"
+              >
+                <div>
+                  <div className="font-medium">{m.name}</div>
+                  <div className="muted text-xs">
+                    {m.registered ? t("Registered") : t("Guest (no login)")}
+                  </div>
+                </div>
+                <span className="rounded-full bg-[var(--accent-soft)] px-2 py-1 text-xs font-semibold text-[var(--accent)]">
+                  {t(m.role)}
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
     </div>

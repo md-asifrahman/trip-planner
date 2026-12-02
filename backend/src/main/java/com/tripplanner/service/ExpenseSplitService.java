@@ -124,7 +124,13 @@ public class ExpenseSplitService {
         var memberIds = members.stream().map(SplitMemberDto::id).toList();
         for (SplitExpenseDto e : raw) {
             if (e == null) continue;
-            if (e.amount() == null || e.amount() <= 0 || Double.isNaN(e.amount())) continue;
+            if (e.amount() == null || Double.isNaN(e.amount())) continue;
+            // Round first, then drop: 0.004 rounds to 0.00 and must be dropped, not stored as zero.
+            double amount = round2(e.amount());
+            if (amount <= 0) continue;
+            if (e.amount() > TripService.MAX_AMOUNT) {
+                throw ApiException.badRequest("Amount is too large");
+            }
             String paidById = e.paidById() == null ? "" : e.paidById().trim();
             if (!memberIds.contains(paidById)) {
                 throw ApiException.badRequest("Expense payer must be one of the members");
@@ -134,7 +140,7 @@ public class ExpenseSplitService {
                 throw ApiException.badRequest("Expense title is too long");
             }
             String id = (e.id() == null || e.id().isBlank()) ? UUID.randomUUID().toString() : e.id().trim();
-            expenses.add(new SplitExpenseDto(id, title, round2(e.amount()), paidById));
+            expenses.add(new SplitExpenseDto(id, title, amount, paidById));
         }
         if (expenses.size() > 200) {
             throw ApiException.badRequest("Too many expenses (max 200)");

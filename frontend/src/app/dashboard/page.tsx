@@ -10,6 +10,8 @@ import { useAuth } from "@/lib/auth";
 import { fetchDefaultCurrency } from "@/lib/app-defaults";
 import { toBnDigits, useLanguage, useT } from "@/lib/i18n";
 import { COVER_PRESETS, locateDestination } from "@/lib/travel";
+import { coverBackground } from "@/lib/cover";
+import { AMOUNT_TOO_LARGE, MAX_AMOUNT } from "@/lib/amount";
 import type { TripSummary } from "@/lib/types";
 
 function countdown(start: string | null | undefined, t: ReturnType<typeof useT>) {
@@ -92,7 +94,7 @@ type MemberDraft = {
 const emptyMember = (): MemberDraft => ({
   name: "",
   email: "",
-  role: "VIEWER",
+  role: "EDITOR",
   advanceAmount: "",
 });
 
@@ -228,6 +230,10 @@ function DashboardInner() {
       setMemberFormError("Add a name (guest) or an email (registered user).");
       return;
     }
+    if (Number(memberDraft.advanceAmount.trim()) > MAX_AMOUNT) {
+      setMemberFormError(AMOUNT_TOO_LARGE);
+      return;
+    }
     const nextMember: MemberDraft = {
       name,
       email,
@@ -313,10 +319,13 @@ function DashboardInner() {
         ? members.map((m, i) => (i === editingMemberIndex ? pendingDraft[0] ?? m : m))
         : [...members, ...pendingDraft];
 
+    const isSelf = (m: MemberDraft) =>
+      !!m.email.trim() && m.email.trim().toLowerCase() === user.email.toLowerCase();
+
     const payloadMembers = allMembers
       .filter((m) => m.name.trim() || m.email.trim())
       // Don't send the creator as a member row — owner is created server-side
-      .filter((m) => !m.email.trim() || m.email.trim().toLowerCase() !== user.email.toLowerCase())
+      .filter((m) => !isSelf(m))
       .map((m) => ({
         name: m.name.trim() || undefined,
         email: m.email.trim() || undefined,
@@ -324,7 +333,21 @@ function DashboardInner() {
         advanceAmount: parseAmount(m.advanceAmount),
       }));
 
-    const ownerAdvanceAmount = parseAmount(form.myAdvance);
+    // A row with the creator's own email is dropped above, but its advance still belongs to the
+    // owner: use it when "Your advance" was left empty.
+    const selfRowAdvance = allMembers
+      .filter(isSelf)
+      .map((m) => parseAmount(m.advanceAmount))
+      .find((n) => n != null);
+    const ownerAdvanceAmount = parseAmount(form.myAdvance) ?? selfRowAdvance;
+
+    if (
+      (ownerAdvanceAmount ?? 0) > MAX_AMOUNT ||
+      payloadMembers.some((m) => (m.advanceAmount ?? 0) > MAX_AMOUNT)
+    ) {
+      setError(AMOUNT_TOO_LARGE);
+      return;
+    }
 
     setCreating(true);
     try {
@@ -408,9 +431,11 @@ function DashboardInner() {
           <div className="panel animate-fade-up p-10 text-center">
             <h2 className="display text-2xl">{t("No trips yet")}</h2>
             <p className="muted mt-2">{t("Create your first adventure and invite friends.")}</p>
-            <button type="button" className="btn btn-accent mt-6" onClick={openModal}>
-              {t("Plan a trip")}
-            </button>
+            {!user?.frozen && (
+              <button type="button" className="btn btn-accent mt-6" onClick={openModal}>
+                {t("Plan a trip")}
+              </button>
+            )}
           </div>
         ) : filteredTrips.length === 0 ? (
           <div className="panel animate-fade-up p-8 text-center">
@@ -431,7 +456,7 @@ function DashboardInner() {
                 <div
                   className="h-36 bg-cover bg-center transition duration-500 group-hover:scale-[1.03]"
                   style={{
-                    backgroundImage: `linear-gradient(to top, rgba(7,21,26,0.55), transparent), url(${trip.coverUrl || COVER_PRESETS[0]})`,
+                    backgroundImage: `linear-gradient(to top, rgba(7,21,26,0.55), transparent), ${coverBackground(trip.coverUrl)}`,
                   }}
                 />
                 <div className="p-4">
@@ -567,6 +592,7 @@ function DashboardInner() {
               className="field"
               type="number"
               min="0"
+              max={MAX_AMOUNT}
               step="0.01"
               placeholder={t("Money you already paid")}
               value={form.myAdvance}
@@ -705,8 +731,8 @@ function DashboardInner() {
                   value={memberDraft.role}
                   onChange={(e) => setMemberDraft((d) => ({ ...d, role: e.target.value }))}
                 >
-                  <option value="VIEWER">{t("Viewer (if registered)")}</option>
                   <option value="EDITOR">{t("Editor (if registered)")}</option>
+                  <option value="VIEWER">{t("Viewer (if registered)")}</option>
                 </select>
               </div>
               <div>
@@ -715,6 +741,7 @@ function DashboardInner() {
                   className="field"
                   type="number"
                   min="0"
+                  max={MAX_AMOUNT}
                   step="0.01"
                   placeholder="0"
                   value={memberDraft.advanceAmount}

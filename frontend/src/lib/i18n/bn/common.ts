@@ -28,6 +28,7 @@ export const common: Record<string, string> = {
   "Active": "সক্রিয়",
   "Viewer": "দর্শক",
   "VIEWER": "দর্শক",
+  "GUEST": "অতিথি",
   "Guest (no login)": "অতিথি (লগ ইন ছাড়া)",
   "Delete": "মুছে ফেলুন",
   "Paid": "পরিশোধিত",

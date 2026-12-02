@@ -19,6 +19,12 @@ type SyncState = {
   pending: number;
   lastSyncedAt: string | null;
   error: string | null;
+  /**
+   * Changes the server refused and the sync discarded (or a trip it could not upload). Unlike
+   * `error`, it is shown after background syncs too — the edit is gone, not merely waiting — and
+   * stays until the user dismisses it.
+   */
+  notice: string | null;
   /** Bumped after every successful sync so screens can reload from the local database. */
   revision: number;
 };
@@ -26,6 +32,7 @@ type SyncState = {
 type SyncContextValue = SyncState & {
   sync: (options?: { silent?: boolean }) => Promise<void>;
   refreshPending: () => Promise<void>;
+  dismissNotice: () => void;
   /** Call after any local write so the pending badge stays accurate. */
   notifyLocalChange: () => void;
 };
@@ -41,6 +48,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
     pending: 0,
     lastSyncedAt: null,
     error: null,
+    notice: null,
     revision: 0,
   });
 
@@ -78,14 +86,20 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
           setState((s) => ({ ...s, syncing: true, ...(silent ? {} : { error: null }) }));
 
           try {
-            await runSync();
+            const result = await runSync();
             setState((s) => ({
               ...s,
               syncing: false,
-              error: null,
-              lastSyncedAt: new Date().toISOString(),
+              // A failed sync keeps its changes pending. A silent background attempt should not push
+              // an error banner in front of the user; the pending count already signals that.
+              error: result.error ? (silent ? s.error : result.error) : null,
+              notice: result.notice ?? s.notice,
+              lastSyncedAt: result.error ? s.lastSyncedAt : new Date().toISOString(),
+              // Bumped even after a failure: refused changes may have been discarded locally.
               revision: s.revision + 1,
             }));
+            // Stop looping on failure; retrying immediately would spin against a dead connection.
+            if (result.error) break;
           } catch (e) {
             setState((s) => ({
               ...s,
@@ -133,6 +147,7 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
       ...state,
       sync,
       refreshPending,
+      dismissNotice: () => setState((s) => ({ ...s, notice: null })),
       notifyLocalChange: () => {
         void refreshPending();
         void sync({ silent: true });

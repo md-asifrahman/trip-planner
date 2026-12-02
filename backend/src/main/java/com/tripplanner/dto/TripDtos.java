@@ -124,7 +124,12 @@ public class TripDtos {
      */
     public record CreateDayRequest(LocalDate date, String title, String clientId) {}
 
-    public record UpdateDayRequest(LocalDate date, String title, Integer position) {}
+    /**
+     * Absent fields are left unchanged. {@code clearDate} removes the date (a null {@code date}
+     * cannot express that, since it means "unchanged"); an empty {@code title} resets it to
+     * "Day N"; {@code position} moves the day and renumbers the others.
+     */
+    public record UpdateDayRequest(LocalDate date, String title, Integer position, Boolean clearDate) {}
 
     public record ActivityResponse(
             String id,

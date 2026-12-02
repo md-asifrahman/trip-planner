@@ -20,8 +20,9 @@ services:
     region: singapore
     rootDir: backend
     dockerfilePath: ./Dockerfile
-    # No health check path: the app has no actuator endpoint, and every other route is either
-    # authenticated or a 404, which Render would read as unhealthy. Port binding is checked anyway.
+    # Public, unauthenticated, and returns only {"status":"ok"} (SEC-12), so Render can tell a
+    # started-but-broken instance from a healthy one instead of relying on port binding alone.
+    healthCheckPath: /api/health
     domains:
       - api.trip.wheelsofwander.com
     envVars:

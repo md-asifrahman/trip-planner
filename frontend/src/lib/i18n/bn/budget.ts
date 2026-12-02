@@ -20,6 +20,7 @@ export const budget: Record<string, string> = {
   "Could not load settlement": "হিসাব নিষ্পত্তি লোড করা যায়নি",
   "Could not add expense": "খরচ যোগ করা যায়নি",
   "Could not delete expense": "খরচ মুছে ফেলা যায়নি",
+  "Amount is too large": "পরিমাণটি অনেক বেশি",
   "Trip expenses": "ট্রিপের খরচ",
   "Advances {advances} · Other {other} · {count} people": "অগ্রিম {advances} · অন্যান্য {other} · {count} জন",
   "No expenses yet": "এখনো কোনো খরচ নেই",

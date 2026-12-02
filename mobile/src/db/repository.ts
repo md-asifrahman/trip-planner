@@ -1,5 +1,6 @@
 import * as Crypto from 'expo-crypto';
 
+import { nowLocalDateTime } from '../util/format';
 import { getDatabase } from './database';
 import type {
   LocalActivity,
@@ -964,7 +965,9 @@ export async function addMember(
       'Advance',
       input.advanceAmount,
       trip?.base_currency ?? null,
-      timestamp.slice(0, 19),
+      // Device-local time, like every other expense; slicing the UTC timestamp could land the
+      // advance on the previous or next day.
+      nowLocalDateTime(),
       id,
       input.name,
       timestamp,

@@ -24,12 +24,27 @@ function PrintInner() {
   const t = useT();
   const [trip, setTrip] = useState<TripDetail | null>(null);
   const [settlement, setSettlement] = useState<Settlement | null>(null);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     if (!token) return;
-    api<TripDetail>(`/api/trips/${tripId}`, {}, token).then(setTrip);
+    api<TripDetail>(`/api/trips/${tripId}`, {}, token)
+      .then(setTrip)
+      .catch((err) => setError(err instanceof Error ? err.message : "Failed to load trip"));
     api<Settlement>(`/api/trips/${tripId}/settlement`, {}, token).then(setSettlement).catch(() => null);
   }, [token, tripId]);
+
+  if (error && !trip) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-8">
+        {/* Fallback messages are stored in English and translated here; API messages pass through unchanged. */}
+        <p className="text-red-600">{t(error)}</p>
+        <Link href="/dashboard" className="btn btn-ghost mt-4">
+          {t("← Back to trips")}
+        </Link>
+      </div>
+    );
+  }
 
   if (!trip) return <p className="p-8 muted">{t("Preparing export…")}</p>;
 

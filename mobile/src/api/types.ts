@@ -229,6 +229,10 @@ export type CreateExpenseRequest = {
   clientId?: string;
 };
 
+/**
+ * Null or absent fields are left unchanged, except the dates, which are always applied. To clear a
+ * field send `destination: ""` (resets to "Somewhere"), `description: ""` or `budgetLimit: 0`.
+ */
 export type UpdateTripRequest = {
   title?: string | null;
   destination?: string | null;
@@ -245,10 +249,15 @@ export type UpdateTripStatusRequest = {
   endDate?: string | null;
 };
 
+/**
+ * Null or absent fields are left unchanged. `clearDate: true` removes the date, `title: ""` resets
+ * the title to "Day N", and `position` moves the day to that index, renumbering the others.
+ */
 export type UpdateDayRequest = {
   date?: string | null;
   title?: string | null;
   position?: number | null;
+  clearDate?: boolean;
 };
 
 /**

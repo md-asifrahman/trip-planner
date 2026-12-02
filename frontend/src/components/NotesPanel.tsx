@@ -18,19 +18,35 @@ export function NotesPanel({
 }) {
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
+  const [error, setError] = useState("");
   const t = useT();
 
   async function add(e: FormEvent) {
     e.preventDefault();
-    await api(`/api/trips/${trip.id}/notes`, { method: "POST", body: JSON.stringify({ title, content }) }, token);
-    setTitle("");
-    setContent("");
-    onChanged();
+    setError("");
+    const trimmed = title.trim();
+    if (!trimmed) {
+      setError("Enter a note title");
+      return;
+    }
+    try {
+      await api(`/api/trips/${trip.id}/notes`, { method: "POST", body: JSON.stringify({ title: trimmed, content }) }, token);
+      setTitle("");
+      setContent("");
+      onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not add note");
+    }
   }
 
   async function remove(id: string) {
-    await api(`/api/trips/${trip.id}/notes/${id}`, { method: "DELETE" }, token);
-    onChanged();
+    setError("");
+    try {
+      await api(`/api/trips/${trip.id}/notes/${id}`, { method: "DELETE" }, token);
+      onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete note");
+    }
   }
 
   return (
@@ -44,6 +60,8 @@ export function NotesPanel({
           <button className="btn btn-primary" type="submit">{t("Add note")}</button>
         </form>
       )}
+      {/* Fallback messages are stored in English and translated here; API messages pass through unchanged. */}
+      {error && <p className="mt-2 text-sm text-red-600">{t(error)}</p>}
       <div className="mt-5 grid gap-3 sm:grid-cols-2">
         {trip.notes.map((n) => (
           <article key={n.id} className="rounded-2xl border border-[var(--line)] p-4">

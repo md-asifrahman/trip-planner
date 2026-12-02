@@ -15,6 +15,22 @@ jobs:
   backend:
     name: Backend tests and dependency audit
     runs-on: ubuntu-latest
+    # A throwaway PostgreSQL for MigrationSchemaTest: the Flyway migrations are PostgreSQL-specific
+    # and the rest of the suite runs on H2, so this is the only place they are exercised.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: wanderly_migration_test
+          POSTGRES_USER: wanderly
+          POSTGRES_PASSWORD: wanderly
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U wanderly"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
 
@@ -29,6 +45,10 @@ jobs:
       - name: Run tests
         working-directory: backend
         run: mvn -B test
+        env:
+          MIGRATION_TEST_DB_URL: jdbc:postgresql://localhost:5432/wanderly_migration_test
+          MIGRATION_TEST_DB_USERNAME: wanderly
+          MIGRATION_TEST_DB_PASSWORD: wanderly
 
       # Fails the build on any dependency with a known, published advisory.
       - name: Dependency vulnerability scan
@@ -89,6 +109,35 @@ jobs:
       - name: Audit all dependencies (report only)
         working-directory: frontend
         run: npm audit || true
+
+  mobile:
+    name: Expo app typecheck and dependency check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Install
+        working-directory: mobile
+        run: npm ci
+
+      - name: Typecheck
+        working-directory: mobile
+        run: npx tsc --noEmit
+
+      # Fails when a package drifts from the versions the installed Expo SDK expects.
+      - name: Expo dependency versions
+        working-directory: mobile
+        run: npx expo install --check
+
+      - name: Audit runtime dependencies (report only)
+        working-directory: mobile
+        run: npm audit --omit=dev --audit-level=high || true
 
   secrets:
     name: Secret scan

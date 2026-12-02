@@ -18,24 +18,45 @@ export function PackingPanel({
 }) {
   const [name, setName] = useState("");
   const [category, setCategory] = useState("general");
+  const [error, setError] = useState("");
   const packed = trip.packingItems.filter((i) => i.packed).length;
   const t = useT();
 
   async function add(e: FormEvent) {
     e.preventDefault();
-    await api(`/api/trips/${trip.id}/packing`, { method: "POST", body: JSON.stringify({ name, category }) }, token);
-    setName("");
-    onChanged();
+    setError("");
+    const trimmed = name.trim();
+    if (!trimmed) {
+      setError("Enter an item name");
+      return;
+    }
+    try {
+      await api(`/api/trips/${trip.id}/packing`, { method: "POST", body: JSON.stringify({ name: trimmed, category }) }, token);
+      setName("");
+      onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not add item");
+    }
   }
 
   async function toggle(id: string, packed: boolean) {
-    await api(`/api/trips/${trip.id}/packing/${id}`, { method: "PUT", body: JSON.stringify({ packed: !packed }) }, token);
-    onChanged();
+    setError("");
+    try {
+      await api(`/api/trips/${trip.id}/packing/${id}`, { method: "PUT", body: JSON.stringify({ packed: !packed }) }, token);
+      onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update item");
+    }
   }
 
   async function remove(id: string) {
-    await api(`/api/trips/${trip.id}/packing/${id}`, { method: "DELETE" }, token);
-    onChanged();
+    setError("");
+    try {
+      await api(`/api/trips/${trip.id}/packing/${id}`, { method: "DELETE" }, token);
+      onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not remove item");
+    }
   }
 
   return (
@@ -59,6 +80,8 @@ export function PackingPanel({
           <button className="btn btn-primary btn-sm" type="submit">{t("Add")}</button>
         </form>
       )}
+      {/* Fallback messages are stored in English and translated here; API messages pass through unchanged. */}
+      {error && <p className="mb-4 text-sm text-red-600">{t(error)}</p>}
       <ul className="space-y-2">
         {trip.packingItems.map((item) => (
           <li key={item.id} className="flex items-center gap-3 rounded-xl border border-[var(--line)] px-3 py-2">

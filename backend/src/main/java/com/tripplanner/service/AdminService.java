@@ -8,6 +8,8 @@ import com.tripplanner.model.TripMember;
 import com.tripplanner.model.User;
 import com.tripplanner.repository.AppSettingRepository;
 import com.tripplanner.repository.ExpenseRepository;
+import com.tripplanner.repository.ExpenseSplitRepository;
+import com.tripplanner.repository.PasswordResetTokenRepository;
 import com.tripplanner.repository.TripMemberRepository;
 import com.tripplanner.repository.TripRepository;
 import com.tripplanner.repository.UserRepository;
@@ -39,6 +41,8 @@ public class AdminService {
     private final TripMemberRepository tripMemberRepository;
     private final TripRepository tripRepository;
     private final ExpenseRepository expenseRepository;
+    private final ExpenseSplitRepository expenseSplitRepository;
+    private final PasswordResetTokenRepository passwordResetTokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final PasswordPolicy passwordPolicy;
     private final GoogleTokenService googleTokenService;
@@ -50,6 +54,8 @@ public class AdminService {
             TripMemberRepository tripMemberRepository,
             TripRepository tripRepository,
             ExpenseRepository expenseRepository,
+            ExpenseSplitRepository expenseSplitRepository,
+            PasswordResetTokenRepository passwordResetTokenRepository,
             PasswordEncoder passwordEncoder,
             PasswordPolicy passwordPolicy,
             GoogleTokenService googleTokenService,
@@ -60,6 +66,8 @@ public class AdminService {
         this.tripMemberRepository = tripMemberRepository;
         this.tripRepository = tripRepository;
         this.expenseRepository = expenseRepository;
+        this.expenseSplitRepository = expenseSplitRepository;
+        this.passwordResetTokenRepository = passwordResetTokenRepository;
         this.passwordEncoder = passwordEncoder;
         this.passwordPolicy = passwordPolicy;
         this.googleTokenService = googleTokenService;
@@ -212,7 +220,16 @@ public class AdminService {
             tripMemberRepository.delete(membership);
         }
 
-        userRepository.delete(target);
+        // Rows that reference the user directly. Removed explicitly rather than relying on database
+        // cascades, so deletion does not depend on every environment's foreign keys being alike.
+        expenseSplitRepository.deleteAllByUserId(userId);
+        passwordResetTokenRepository.deleteAllByUserId(userId);
+
+        userRepository.delete(userRepository.findById(userId)
+                .orElseThrow(() -> ApiException.notFound("User not found")));
+        // Flush before auditing: a constraint failure must surface here, not after the audit line
+        // has already recorded a deletion that then rolls back.
+        userRepository.flush();
         audit.adminAction(admin.getId(), "user.deleted", userId);
     }
 

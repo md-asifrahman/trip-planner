@@ -7,6 +7,9 @@ import com.tripplanner.repository.*;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -27,6 +30,14 @@ public class TripService {
     private final TripAccessService access;
     private final SimpMessagingTemplate messaging;
     private final AdminService adminService;
+    private final Clock clock;
+
+    /**
+     * Largest amount accepted for one expense or advance. Far above any real trip cost, and low
+     * enough that sums over thousands of expenses stay exact to the cent in a double.
+     */
+    public static final double MAX_AMOUNT = 1_000_000_000d;
+    static final int MAX_NOTE_CONTENT = 10_000;
 
     public TripService(
             TripRepository tripRepository,
@@ -39,7 +50,8 @@ public class TripService {
             UserRepository userRepository,
             TripAccessService access,
             SimpMessagingTemplate messaging,
-            AdminService adminService) {
+            AdminService adminService,
+            Clock clock) {
         this.tripRepository = tripRepository;
         this.tripMemberRepository = tripMemberRepository;
         this.dayRepository = dayRepository;
@@ -51,6 +63,43 @@ public class TripService {
         this.access = access;
         this.messaging = messaging;
         this.adminService = adminService;
+        this.clock = clock;
+    }
+
+    /** "Now" as a wall-clock time in the application's zone (see {@code app.time-zone}). */
+    private LocalDateTime now() {
+        return LocalDateTime.now(clock);
+    }
+
+    /** Rejects amounts that are missing, not finite, zero or less, or above {@link #MAX_AMOUNT}. */
+    static void requireValidAmount(Double amount) {
+        if (amount == null || amount.isNaN() || amount <= 0) {
+            throw ApiException.badRequest("Amount must be greater than 0");
+        }
+        if (amount.isInfinite() || amount > MAX_AMOUNT) {
+            throw ApiException.badRequest("Amount is too large");
+        }
+    }
+
+    /**
+     * Cover images are rendered on public pages, so only an https URL or a path on this site is
+     * stored. Quotes, parentheses, backslashes and whitespace are refused because the value is
+     * placed in CSS {@code url(...)} by the web client.
+     */
+    static String validateCoverUrl(String coverUrl) {
+        if (coverUrl == null) return null;
+        String value = coverUrl.trim();
+        if (value.isEmpty()) return null;
+        boolean allowedShape = value.startsWith("https://")
+                || (value.startsWith("/") && !value.startsWith("//"));
+        if (!allowedShape || value.length() > 2048 || !value.matches("[^\\s\"'()\\\\<>]+")) {
+            throw ApiException.badRequest("Cover image must be an https:// URL");
+        }
+        return value;
+    }
+
+    private static String normalizeCurrency(String currency) {
+        return currency.trim().toUpperCase(Locale.ROOT);
     }
 
     public List<TripSummary> listTrips(User user) {
@@ -174,8 +223,11 @@ public class TripService {
         trip.setDescription(req.description());
         trip.setStartDate(req.startDate());
         trip.setEndDate(req.endDate());
-        if (hasText(req.baseCurrency())) trip.setBaseCurrency(req.baseCurrency().trim());
-        trip.setBudgetLimit(req.budgetLimit());
+        // Same currency rules as a trip created online (TRP-04).
+        trip.setBaseCurrency(hasText(req.baseCurrency())
+                ? normalizeCurrency(req.baseCurrency())
+                : adminService.getDefaultCurrency());
+        trip.setBudgetLimit(req.budgetLimit() != null && req.budgetLimit() > 0 ? req.budgetLimit() : null);
         tripRepository.save(trip);
 
         TripMember owner = new TripMember();
@@ -227,14 +279,15 @@ public class TripService {
         for (ImportExpenseRequest incoming : expenses) {
             if (incoming == null || !hasText(incoming.title())) continue;
             if (incoming.amount() == null || incoming.amount() <= 0) continue;
+            requireValidAmount(incoming.amount());
             Expense expense = new Expense();
             expense.setTrip(trip);
             expense.setClientId(emptyToNull(incoming.clientId()));
             expense.setTitle(incoming.title().trim());
             expense.setAmount(incoming.amount());
-            expense.setCurrency(hasText(incoming.currency()) ? incoming.currency() : trip.getBaseCurrency());
+            expense.setCurrency(hasText(incoming.currency()) ? normalizeCurrency(incoming.currency()) : trip.getBaseCurrency());
             expense.setCategory(hasText(incoming.category()) ? incoming.category() : "other");
-            expense.setSpentAt(incoming.spentAt() != null ? incoming.spentAt() : LocalDateTime.now());
+            expense.setSpentAt(incoming.spentAt() != null ? incoming.spentAt() : now());
             // A guest device has no member list, so everything it recorded is the importer's.
             expense.setPaidByMember(owner);
             expenseRepository.save(expense);
@@ -296,19 +349,25 @@ public class TripService {
     public TripDetail updateTrip(String tripId, User user, UpdateTripRequest req) {
         access.requireEdit(tripId, user);
         Trip trip = access.requireTrip(tripId);
+        // A field that is absent (null) is left unchanged, because clients send only the fields
+        // their edit form shows. Clearing therefore needs an explicit value: an empty description
+        // or cover clears it, an empty destination resets it to "Somewhere" (TRP-03), and a budget
+        // limit of 0 or less removes the limit.
         if (req.title() != null && !req.title().isBlank()) trip.setTitle(req.title().trim());
         if (req.destinations() != null && !req.destinations().isEmpty()) {
             trip.setDestination(joinDestinations(req.destinations()));
-        } else if (req.destination() != null && !req.destination().isBlank()) {
-            trip.setDestination(req.destination().trim());
+        } else if (req.destination() != null) {
+            trip.setDestination(req.destination().isBlank() ? "Somewhere" : req.destination().trim());
         }
-        if (req.description() != null) trip.setDescription(req.description());
-        if (req.coverUrl() != null) trip.setCoverUrl(req.coverUrl());
+        if (req.description() != null) trip.setDescription(req.description().isBlank() ? null : req.description());
+        if (req.coverUrl() != null) trip.setCoverUrl(validateCoverUrl(req.coverUrl()));
         // Always apply dates from the edit form (null clears)
         trip.setStartDate(req.startDate());
         trip.setEndDate(req.endDate());
-        if (req.baseCurrency() != null) trip.setBaseCurrency(req.baseCurrency());
-        if (req.budgetLimit() != null) trip.setBudgetLimit(req.budgetLimit());
+        if (req.baseCurrency() != null && !req.baseCurrency().isBlank()) {
+            trip.setBaseCurrency(normalizeCurrency(req.baseCurrency()));
+        }
+        if (req.budgetLimit() != null) trip.setBudgetLimit(req.budgetLimit() > 0 ? req.budgetLimit() : null);
         if (req.centerLat() != null) trip.setCenterLat(req.centerLat());
         if (req.centerLng() != null) trip.setCenterLng(req.centerLng());
         tripRepository.save(trip);
@@ -343,7 +402,7 @@ public class TripService {
     public void deleteTrip(String tripId, User user) {
         access.requireOwner(tripId, user);
         tripRepository.deleteById(tripId);
-        messaging.convertAndSend("/topic/trips/" + tripId, Map.of("type", "DELETED"));
+        afterCommit(() -> messaging.convertAndSend("/topic/trips/" + tripId, Map.of("type", "DELETED")));
     }
 
     public ShareLinkResponse getShareLink(String tripId, User user) {
@@ -466,13 +525,14 @@ public class TripService {
 
     private void createAdvanceIfNeeded(Trip trip, TripMember member, Double amount) {
         if (amount == null || amount <= 0 || Double.isNaN(amount)) return;
+        requireValidAmount(amount);
         Expense expense = new Expense();
         expense.setTrip(trip);
         expense.setTitle("Advance from " + member.displayName());
         expense.setAmount(amount);
         expense.setCurrency(trip.getBaseCurrency() != null ? trip.getBaseCurrency() : "USD");
         expense.setCategory("advance");
-        expense.setSpentAt(LocalDateTime.now());
+        expense.setSpentAt(now());
         expense.setPaidByMember(member);
         expenseRepository.save(expense);
         // Keep parent collection in sync (avoids orphanRemoval wiping the row on flush)
@@ -506,12 +566,12 @@ public class TripService {
         Day existing = findExistingByClientId(req.clientId(), dayRepository::findByClientId);
         if (existing != null) return toDay(existing);
 
-        int next = dayRepository.findByTripIdOrderByPositionAsc(tripId).size();
+        int next = nextPosition(dayRepository.findByTripIdOrderByPositionAsc(tripId), Day::getPosition);
         Day day = new Day();
         day.setTrip(trip);
         day.setClientId(emptyToNull(req.clientId()));
         day.setDate(req.date());
-        day.setTitle(req.title() != null ? req.title() : "Day " + (next + 1));
+        day.setTitle(hasText(req.title()) ? req.title().trim() : "Day " + (next + 1));
         day.setPosition(next);
         dayRepository.save(day);
         notifyTrip(tripId);
@@ -522,9 +582,22 @@ public class TripService {
     public DayResponse updateDay(String tripId, String dayId, User user, UpdateDayRequest req) {
         access.requireEdit(tripId, user);
         Day day = getDayForTrip(tripId, dayId);
-        if (req.date() != null) day.setDate(req.date());
-        if (req.title() != null) day.setTitle(req.title());
-        if (req.position() != null) day.setPosition(req.position());
+        // Absent fields are unchanged. clearDate removes the date; an empty title resets it to
+        // "Day N"; a position moves the day there and renumbers the rest without gaps.
+        if (Boolean.TRUE.equals(req.clearDate())) {
+            day.setDate(null);
+        } else if (req.date() != null) {
+            day.setDate(req.date());
+        }
+        if (req.position() != null) {
+            List<Day> ordered = new ArrayList<>(dayRepository.findByTripIdOrderByPositionAsc(tripId));
+            ordered.removeIf(d -> d.getId().equals(day.getId()));
+            ordered.add(Math.max(0, Math.min(req.position(), ordered.size())), day);
+            renumber(ordered, Day::setPosition, dayRepository::save);
+        }
+        if (req.title() != null) {
+            day.setTitle(req.title().isBlank() ? "Day " + (day.getPosition() + 1) : req.title().trim());
+        }
         dayRepository.save(day);
         notifyTrip(tripId);
         return toDay(day);
@@ -542,16 +615,9 @@ public class TripService {
     @Transactional
     public void reorderDays(String tripId, User user, ReorderRequest req) {
         access.requireEdit(tripId, user);
+        requireOrderedIds(req);
         List<Day> days = dayRepository.findByTripIdOrderByPositionAsc(tripId);
-        Map<String, Day> map = days.stream().collect(Collectors.toMap(Day::getId, d -> d));
-        int i = 0;
-        for (String id : req.orderedIds()) {
-            Day day = map.get(id);
-            if (day != null) {
-                day.setPosition(i++);
-                dayRepository.save(day);
-            }
-        }
+        renumber(applyOrder(days, req.orderedIds(), Day::getId), Day::setPosition, dayRepository::save);
         notifyTrip(tripId);
     }
 
@@ -563,10 +629,14 @@ public class TripService {
         Activity existing = findExistingByClientId(req.clientId(), activityRepository::findByClientId);
         if (existing != null) return toActivity(existing);
 
+        if (!hasText(req.title())) {
+            throw ApiException.badRequest("Title is required");
+        }
+
         Activity activity = new Activity();
         activity.setDay(day);
         activity.setClientId(emptyToNull(req.clientId()));
-        activity.setTitle(req.title());
+        activity.setTitle(req.title().trim());
         activity.setCategory(req.category() != null ? req.category() : "activity");
         activity.setTime(req.time());
         activity.setNotes(req.notes());
@@ -574,7 +644,7 @@ public class TripService {
         activity.setLat(req.lat());
         activity.setLng(req.lng());
         activity.setCost(req.cost());
-        activity.setPosition(day.getActivities().size());
+        activity.setPosition(nextPosition(day.getActivities(), Activity::getPosition));
         activityRepository.save(activity);
         notifyTrip(tripId);
         return toActivity(activity);
@@ -597,11 +667,19 @@ public class TripService {
         activity.setLat(req.lat());
         activity.setLng(req.lng());
         activity.setCost(req.cost());
-        if (req.position() != null) activity.setPosition(req.position());
-        if (req.dayId() != null && !req.dayId().equals(activity.getDay().getId())) {
+        String sourceDayId = activity.getDay().getId();
+        if (req.dayId() != null && !req.dayId().equals(sourceDayId)) {
+            // Moved to another day: it goes last there (ITN-10), and the day it left is renumbered.
             Day newDay = getDayForTrip(tripId, req.dayId());
             activity.setDay(newDay);
-            activity.setPosition(newDay.getActivities().size());
+            activity.setPosition(nextPosition(newDay.getActivities(), Activity::getPosition));
+            activityRepository.save(activity);
+            reindexActivities(sourceDayId);
+        } else if (req.position() != null) {
+            List<Activity> ordered = new ArrayList<>(activityRepository.findByDayIdOrderByPositionAsc(sourceDayId));
+            ordered.removeIf(a -> a.getId().equals(activity.getId()));
+            ordered.add(Math.max(0, Math.min(req.position(), ordered.size())), activity);
+            renumber(ordered, Activity::setPosition, activityRepository::save);
         }
         activityRepository.save(activity);
         notifyTrip(tripId);
@@ -626,16 +704,10 @@ public class TripService {
     public void reorderActivities(String tripId, String dayId, User user, ReorderRequest req) {
         access.requireEdit(tripId, user);
         getDayForTrip(tripId, dayId);
+        requireOrderedIds(req);
         List<Activity> activities = activityRepository.findByDayIdOrderByPositionAsc(dayId);
-        Map<String, Activity> map = activities.stream().collect(Collectors.toMap(Activity::getId, a -> a));
-        int i = 0;
-        for (String id : req.orderedIds()) {
-            Activity a = map.get(id);
-            if (a != null) {
-                a.setPosition(i++);
-                activityRepository.save(a);
-            }
-        }
+        renumber(applyOrder(activities, req.orderedIds(), Activity::getId),
+                Activity::setPosition, activityRepository::save);
         notifyTrip(tripId);
     }
 
@@ -646,9 +718,7 @@ public class TripService {
         if (req.title() == null || req.title().isBlank()) {
             throw ApiException.badRequest("Title is required");
         }
-        if (req.amount() == null || req.amount() <= 0) {
-            throw ApiException.badRequest("Amount must be greater than 0");
-        }
+        requireValidAmount(req.amount());
 
         TripMember payer = actor;
         if (req.paidByMemberId() != null && !req.paidByMemberId().isBlank()) {
@@ -670,9 +740,9 @@ public class TripService {
         expense.setClientId(emptyToNull(req.clientId()));
         expense.setTitle(req.title().trim());
         expense.setAmount(req.amount());
-        expense.setCurrency(req.currency() != null ? req.currency() : trip.getBaseCurrency());
+        expense.setCurrency(hasText(req.currency()) ? normalizeCurrency(req.currency()) : trip.getBaseCurrency());
         expense.setCategory(req.category() != null ? req.category() : "other");
-        expense.setSpentAt(req.spentAt() != null ? req.spentAt() : LocalDateTime.now());
+        expense.setSpentAt(req.spentAt() != null ? req.spentAt() : now());
         expense.setPaidByMember(payer);
         expenseRepository.save(expense);
         notifyTrip(tripId);
@@ -693,12 +763,15 @@ public class TripService {
         if (!isOwnerOfExpense && !access.canManageAnyExpense(actor)) {
             throw ApiException.forbidden("You can only edit your own expenses");
         }
-        if (req.title() != null) expense.setTitle(req.title().trim());
+        if (req.title() != null) {
+            if (req.title().isBlank()) throw ApiException.badRequest("Title is required");
+            expense.setTitle(req.title().trim());
+        }
         if (req.amount() != null) {
-            if (req.amount() <= 0) throw ApiException.badRequest("Amount must be greater than 0");
+            requireValidAmount(req.amount());
             expense.setAmount(req.amount());
         }
-        if (req.currency() != null) expense.setCurrency(req.currency());
+        if (hasText(req.currency())) expense.setCurrency(normalizeCurrency(req.currency()));
         if (req.category() != null) expense.setCategory(req.category());
         if (req.spentAt() != null) expense.setSpentAt(req.spentAt());
         if (req.paidByMemberId() != null && access.canManageAnyExpense(actor)) {
@@ -732,101 +805,110 @@ public class TripService {
         notifyTrip(tripId);
     }
 
+    /**
+     * Settles the trip in whole cents, so the balances always sum to exactly zero and the
+     * suggested transfers discharge every one of them (BUD-13, BUD-14).
+     *
+     * <p>The total is divided into per-member shares that differ by at most one cent: when it does
+     * not divide evenly, the leftover cents go to the first members in name order. Computing each
+     * net as {@code round(paid - total / n)} instead lets rounding leave a cent that nobody pays.
+     */
     public SettlementResponse getSettlement(String tripId, User user) {
         access.requireMembership(tripId, user);
         Trip trip = access.requireTrip(tripId);
-        List<TripMember> members = tripMemberRepository.findByTripId(tripId);
+        List<TripMember> members = new ArrayList<>(tripMemberRepository.findByTripId(tripId));
+        members.sort(Comparator.comparing(TripMember::displayName, String.CASE_INSENSITIVE_ORDER)
+                .thenComparing(TripMember::getId));
         List<Expense> expenses = expenseRepository.findByTripIdOrderBySpentAtDesc(tripId);
 
-        double total = expenses.stream().mapToDouble(Expense::getAmount).sum();
-        double advancesTotal = expenses.stream()
-                .filter(e -> isAdvance(e, trip))
-                .mapToDouble(Expense::getAmount)
-                .sum();
-        double otherTotal = round2(total - advancesTotal);
-        int memberCount = Math.max(members.size(), 1);
-
-        Map<String, Double> paidByMember = new HashMap<>();
-        Map<String, Double> advanceByMember = new HashMap<>();
+        long totalCents = 0;
+        long advancesCents = 0;
+        Map<String, Long> paidByMember = new HashMap<>();
+        Map<String, Long> advanceByMember = new HashMap<>();
         for (Expense e : expenses) {
+            long cents = toCents(e.getAmount());
+            boolean advance = isAdvance(e, trip);
+            totalCents += cents;
+            if (advance) advancesCents += cents;
             if (e.getPaidByMember() == null) continue;
             String mid = e.getPaidByMember().getId();
-            paidByMember.merge(mid, e.getAmount(), Double::sum);
-            if (isAdvance(e, trip)) {
-                advanceByMember.merge(mid, e.getAmount(), Double::sum);
-            }
+            paidByMember.merge(mid, cents, Long::sum);
+            if (advance) advanceByMember.merge(mid, cents, Long::sum);
         }
+        long otherCents = totalCents - advancesCents;
+        int memberCount = Math.max(members.size(), 1);
 
         // Advances alone are deposits. Don't create debts until real trip expenses exist.
-        boolean settleNow = otherTotal > 0.009;
-        double share = settleNow ? total / memberCount : 0.0;
+        boolean settleNow = otherCents > 0;
+        long baseShare = settleNow ? Math.floorDiv(totalCents, memberCount) : 0;
+        long leftover = settleNow ? totalCents - baseShare * memberCount : 0;
 
-        List<MemberBalance> balances = members.stream()
-                .map(m -> {
-                    double paid = paidByMember.getOrDefault(m.getId(), 0.0);
-                    double advance = advanceByMember.getOrDefault(m.getId(), 0.0);
-                    double net = settleNow ? round2(paid - share) : 0.0;
-                    return new MemberBalance(
-                            m.getId(),
-                            m.getUser() != null ? m.getUser().getId() : null,
-                            m.displayName(),
-                            m.displayEmail(),
-                            m.getRole().name(),
-                            m.isRegistered(),
-                            round2(advance),
-                            round2(paid),
-                            round2(share),
-                            net
-                    );
-                })
-                .sorted(Comparator.comparing(MemberBalance::name, String.CASE_INSENSITIVE_ORDER))
-                .toList();
+        List<MemberBalance> balances = new ArrayList<>(members.size());
+        for (int i = 0; i < members.size(); i++) {
+            TripMember m = members.get(i);
+            long paid = paidByMember.getOrDefault(m.getId(), 0L);
+            long advance = advanceByMember.getOrDefault(m.getId(), 0L);
+            long share = settleNow ? baseShare + (i < leftover ? 1 : 0) : 0;
+            long net = settleNow ? paid - share : 0;
+            balances.add(new MemberBalance(
+                    m.getId(),
+                    m.getUser() != null ? m.getUser().getId() : null,
+                    m.displayName(),
+                    m.displayEmail(),
+                    m.getRole().name(),
+                    m.isRegistered(),
+                    fromCents(advance),
+                    fromCents(paid),
+                    fromCents(share),
+                    fromCents(net)
+            ));
+        }
 
         return new SettlementResponse(
                 trip.getBaseCurrency(),
-                round2(total),
-                round2(advancesTotal),
-                round2(otherTotal),
-                round2(share),
+                fromCents(totalCents),
+                fromCents(advancesCents),
+                fromCents(otherCents),
+                settleNow ? round2((double) totalCents / memberCount / 100.0) : 0.0,
                 memberCount,
                 balances,
                 settleNow ? suggestTransfers(balances) : List.of()
         );
     }
 
+    /** Matches the largest debtor with the largest creditor until every balance is settled. */
     private List<SuggestedTransfer> suggestTransfers(List<MemberBalance> balances) {
-        PriorityQueue<MemberBalance> debtors = new PriorityQueue<>(Comparator.comparingDouble(MemberBalance::net));
-        PriorityQueue<MemberBalance> creditors = new PriorityQueue<>((a, b) -> Double.compare(b.net(), a.net()));
+        record Open(MemberBalance member, long cents) {}
+        PriorityQueue<Open> debtors = new PriorityQueue<>(Comparator.comparingLong(Open::cents));
+        PriorityQueue<Open> creditors = new PriorityQueue<>((a, b) -> Long.compare(b.cents(), a.cents()));
         for (MemberBalance b : balances) {
-            if (b.net() < -0.009) debtors.add(b);
-            else if (b.net() > 0.009) creditors.add(b);
+            long cents = toCents(b.net());
+            if (cents < 0) debtors.add(new Open(b, cents));
+            else if (cents > 0) creditors.add(new Open(b, cents));
         }
 
         List<SuggestedTransfer> transfers = new ArrayList<>();
         while (!debtors.isEmpty() && !creditors.isEmpty()) {
-            MemberBalance debtor = debtors.poll();
-            MemberBalance creditor = creditors.poll();
-            double amount = round2(Math.min(-debtor.net(), creditor.net()));
-            if (amount <= 0) continue;
+            Open debtor = debtors.poll();
+            Open creditor = creditors.poll();
+            long amount = Math.min(-debtor.cents(), creditor.cents());
             transfers.add(new SuggestedTransfer(
-                    debtor.memberId(), debtor.name(),
-                    creditor.memberId(), creditor.name(),
-                    amount
+                    debtor.member().memberId(), debtor.member().name(),
+                    creditor.member().memberId(), creditor.member().name(),
+                    fromCents(amount)
             ));
-            double newDebtorNet = round2(debtor.net() + amount);
-            double newCreditorNet = round2(creditor.net() - amount);
-            if (newDebtorNet < -0.009) {
-                debtors.add(new MemberBalance(
-                        debtor.memberId(), debtor.userId(), debtor.name(), debtor.email(), debtor.role(),
-                        debtor.registered(), debtor.advanceAmount(), debtor.paid(), debtor.share(), newDebtorNet));
-            }
-            if (newCreditorNet > 0.009) {
-                creditors.add(new MemberBalance(
-                        creditor.memberId(), creditor.userId(), creditor.name(), creditor.email(), creditor.role(),
-                        creditor.registered(), creditor.advanceAmount(), creditor.paid(), creditor.share(), newCreditorNet));
-            }
+            if (debtor.cents() + amount < 0) debtors.add(new Open(debtor.member(), debtor.cents() + amount));
+            if (creditor.cents() - amount > 0) creditors.add(new Open(creditor.member(), creditor.cents() - amount));
         }
         return transfers;
+    }
+
+    private static long toCents(double amount) {
+        return Math.round(amount * 100.0);
+    }
+
+    private static double fromCents(long cents) {
+        return cents / 100.0;
     }
 
     private boolean isAdvance(Expense e, Trip trip) {
@@ -845,9 +927,12 @@ public class TripService {
     public PackingResponse addPacking(String tripId, User user, CreatePackingRequest req) {
         access.requireEdit(tripId, user);
         Trip trip = access.requireTrip(tripId);
+        if (!hasText(req.name())) {
+            throw ApiException.badRequest("Name is required");
+        }
         PackingItem item = new PackingItem();
         item.setTrip(trip);
-        item.setName(req.name());
+        item.setName(req.name().trim());
         item.setCategory(req.category() != null ? req.category() : "general");
         item.setQuantity(req.quantity() != null ? req.quantity() : 1);
         packingItemRepository.save(item);
@@ -863,7 +948,10 @@ public class TripService {
         if (!item.getTrip().getId().equals(tripId)) {
             throw ApiException.badRequest("Item does not belong to this trip");
         }
-        if (req.name() != null) item.setName(req.name());
+        if (req.name() != null) {
+            if (req.name().isBlank()) throw ApiException.badRequest("Name is required");
+            item.setName(req.name().trim());
+        }
         if (req.category() != null) item.setCategory(req.category());
         if (req.packed() != null) item.setPacked(req.packed());
         if (req.quantity() != null) item.setQuantity(req.quantity());
@@ -888,9 +976,13 @@ public class TripService {
     public NoteResponse addNote(String tripId, User user, CreateNoteRequest req) {
         access.requireEdit(tripId, user);
         Trip trip = access.requireTrip(tripId);
+        if (!hasText(req.title())) {
+            throw ApiException.badRequest("Title is required");
+        }
+        requireNoteContentLength(req.content());
         Note note = new Note();
         note.setTrip(trip);
-        note.setTitle(req.title());
+        note.setTitle(req.title().trim());
         note.setContent(req.content() != null ? req.content() : "");
         noteRepository.save(note);
         notifyTrip(tripId);
@@ -905,7 +997,11 @@ public class TripService {
         if (!note.getTrip().getId().equals(tripId)) {
             throw ApiException.badRequest("Note does not belong to this trip");
         }
-        if (req.title() != null) note.setTitle(req.title());
+        if (req.title() != null) {
+            if (req.title().isBlank()) throw ApiException.badRequest("Title is required");
+            note.setTitle(req.title().trim());
+        }
+        requireNoteContentLength(req.content());
         if (req.content() != null) note.setContent(req.content());
         noteRepository.save(note);
         notifyTrip(tripId);
@@ -924,8 +1020,69 @@ public class TripService {
         notifyTrip(tripId);
     }
 
+    /**
+     * Tells open clients to refetch. Sent only once the transaction has committed: a client that
+     * refetched on a message sent earlier could read the old state and would get no second signal.
+     */
     private void notifyTrip(String tripId) {
-        messaging.convertAndSend("/topic/trips/" + tripId, Map.of("type", "REFRESH", "tripId", tripId));
+        afterCommit(() -> messaging.convertAndSend(
+                "/topic/trips/" + tripId, Map.of("type", "REFRESH", "tripId", tripId)));
+    }
+
+    private static void afterCommit(Runnable action) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    action.run();
+                }
+            });
+        } else {
+            action.run();
+        }
+    }
+
+    private static void requireNoteContentLength(String content) {
+        if (content != null && content.length() > MAX_NOTE_CONTENT) {
+            throw ApiException.badRequest("Note content is limited to 10,000 characters");
+        }
+    }
+
+    private static void requireOrderedIds(ReorderRequest req) {
+        if (req == null || req.orderedIds() == null) {
+            throw ApiException.badRequest("orderedIds is required");
+        }
+    }
+
+    /** One past the highest position in use, so a new row goes last even if positions have gaps. */
+    private static <T> int nextPosition(Collection<T> rows, java.util.function.ToIntFunction<T> position) {
+        return rows.stream().mapToInt(position).max().orElse(-1) + 1;
+    }
+
+    /**
+     * The rows whose ids are listed, in that order, followed by any unlisted rows in their current
+     * order. Unknown and repeated ids are ignored, so a partial or stale list can never leave two
+     * rows sharing a position.
+     */
+    private static <T> List<T> applyOrder(List<T> current, List<String> orderedIds, Function<T, String> id) {
+        Map<String, T> byId = new LinkedHashMap<>();
+        for (T row : current) byId.put(id.apply(row), row);
+        List<T> result = new ArrayList<>(current.size());
+        for (String wanted : orderedIds) {
+            T row = wanted == null ? null : byId.remove(wanted);
+            if (row != null) result.add(row);
+        }
+        result.addAll(byId.values());
+        return result;
+    }
+
+    /** Assigns positions 0..n-1 in list order. */
+    private static <T> void renumber(List<T> ordered, java.util.function.ObjIntConsumer<T> setPosition,
+                                     java.util.function.Consumer<T> save) {
+        for (int i = 0; i < ordered.size(); i++) {
+            setPosition.accept(ordered.get(i), i);
+            save.accept(ordered.get(i));
+        }
     }
 
     private Day getDayForTrip(String tripId, String dayId) {
@@ -974,11 +1131,11 @@ public class TripService {
             trip.setDestination(req.destination() != null && !req.destination().isBlank() ? req.destination() : "Somewhere");
         }
         trip.setDescription(req.description());
-        trip.setCoverUrl(req.coverUrl());
+        trip.setCoverUrl(validateCoverUrl(req.coverUrl()));
         trip.setStartDate(req.startDate());
         trip.setEndDate(req.endDate());
         trip.setBaseCurrency(req.baseCurrency() != null && !req.baseCurrency().isBlank()
-                ? req.baseCurrency().trim().toUpperCase()
+                ? normalizeCurrency(req.baseCurrency())
                 : adminService.getDefaultCurrency());
         trip.setBudgetLimit(req.budgetLimit());
         trip.setCenterLat(req.centerLat());
