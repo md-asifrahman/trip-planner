@@ -6,6 +6,7 @@ import com.tripplanner.model.User;
 import com.tripplanner.repository.UserRepository;
 import com.tripplanner.service.AuthService;
 import jakarta.servlet.FilterChain;
+import org.assertj.core.data.TemporalUnitOffset;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,15 +19,21 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 
 /** Account state that must survive concurrent requests, deletion, and oversized bodies. */
 @SpringBootTest
 @ActiveProfiles("test")
 class AccountIntegrityTest {
+
+    // Timestamp columns hold microseconds, but Linux clocks give nanoseconds, so a saved Instant
+    // comes back rounded. Compare at the precision the database keeps.
+    private static final TemporalUnitOffset STORED_PRECISION = within(1, ChronoUnit.MICROS);
 
     @Autowired private AuthService authService;
     @Autowired private UserRepository userRepository;
@@ -67,7 +74,7 @@ class AccountIntegrityTest {
 
         User after = userRepository.findById(user.getId()).orElseThrow();
         assertThat(after.getPassword()).isEqualTo("new-hash");
-        assertThat(after.getSessionsValidFrom()).isEqualTo(revokedAt);
+        assertThat(after.getSessionsValidFrom()).isCloseTo(revokedAt, STORED_PRECISION);
         assertThat(after.isFrozen()).isTrue();
 
         // Unfrozen, the update applies to the current row and writes only the profile fields.
@@ -77,7 +84,7 @@ class AccountIntegrityTest {
         User renamed = userRepository.findById(user.getId()).orElseThrow();
         assertThat(renamed.getName()).isEqualTo("Renamed");
         assertThat(renamed.getPassword()).isEqualTo("new-hash");
-        assertThat(renamed.getSessionsValidFrom()).isEqualTo(revokedAt);
+        assertThat(renamed.getSessionsValidFrom()).isCloseTo(revokedAt, STORED_PRECISION);
     }
 
     @Test
