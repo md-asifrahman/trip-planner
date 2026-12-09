@@ -34,8 +34,7 @@ export default function DemoPage() {
           eyebrow={t("Demo trip — explore freely")}
           ctaHref="/register"
           ctaLabel={t("Create a free account to plan yours")}
-          secondaryHref="/draft"
-          secondaryLabel={t("Or start a quick draft")}
+          secondaryHref={null}
         />
       </main>
     </div>

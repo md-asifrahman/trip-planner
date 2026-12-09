@@ -13,11 +13,11 @@ deciding it should.
 | [account-admin.md](account-admin.md) | Profile, settings, super-admin control panel | `ACC`, `ADM` |
 | [trips.md](trips.md) | Trip CRUD, dashboard, lifecycle, covers, print/export | `TRP` |
 | [itinerary.md](itinerary.md) | Days, activities, reordering, places, maps, weather | `ITN` |
-| [budget.md](budget.md) | Expenses, advances, budget limit, settlement, split tool | `BUD` |
+| [budget.md](budget.md) | Expenses, advances, budget limit, settlement | `BUD` |
 | [packing-notes.md](packing-notes.md) | Packing lists and notes | `PCK`, `NOT` |
 | [collaboration.md](collaboration.md) | Members, roles, share links, live updates | `MEM`, `SHR`, `RT` |
 | [explore.md](explore.md) | Explore places, Bangladesh map, my-map, add-to-trip | `EXP` |
-| [guest-offline-sync.md](guest-offline-sync.md) | Guest/demo/draft mode, mobile offline storage and sync | `GST`, `SYNC` |
+| [guest-offline-sync.md](guest-offline-sync.md) | Guest/demo mode, mobile offline storage and sync | `GST`, `SYNC` |
 | [platform.md](platform.md) | i18n, theme, responsiveness, security guarantees | `I18N`, `UI`, `SEC` |
 
 ## Row format
@@ -25,9 +25,9 @@ deciding it should.
 Each area file holds one table of active requirements:
 
 ```markdown
-| ID | Requirement | API | Web | Expo | Android | Tests | Notes |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| BUD-04 | An expense with category "advance", or spent before the trip starts, counts as a deposit and creates no debt until real expenses exist. | ✅ | ✅ | ⚠️ | ❌ | SettlementTest | Expo settles advances as normal expenses. |
+| ID | Requirement | API | Web | Expo | Tests | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| BUD-04 | An expense with category "advance", or spent before the trip starts, counts as a deposit and creates no debt until real expenses exist. | ✅ | ✅ | ⚠️ | SettlementTest | Expo settles advances as normal expenses. |
 ```
 
 - **ID**: `PREFIX-NN`. IDs are permanent. Never renumber, never reuse a removed ID, and always
@@ -43,6 +43,9 @@ Each area file holds one table of active requirements:
   | ⚠️ | Implemented, but deviates or has a known bug; **Notes must say how** |
   | ❌ | Not implemented on this client, though it applies to it |
   | — | Does not apply to this client |
+
+  There was also an Android column for the Kotlin app in `android/`. The app and the column were
+  removed on 2026-12-09; the Expo app is the only mobile client.
 
 - **Tests**: test file(s) or test names that would fail if the behaviour broke. Leave it empty if
   none exist yet. An empty cell is the to-do list for test coverage.

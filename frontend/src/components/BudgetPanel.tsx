@@ -5,7 +5,7 @@ import Link from "next/link";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from "recharts";
 import { api } from "@/lib/api";
 import type { Settlement, TripDetail, User } from "@/lib/types";
-import { fillTemplate } from "@/lib/expense-split";
+import { fillTemplate } from "@/lib/fill-template";
 import { useIntlLocale, useT } from "@/lib/i18n";
 import { AMOUNT_TOO_LARGE, MAX_AMOUNT } from "@/lib/amount";
 

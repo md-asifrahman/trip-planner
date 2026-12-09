@@ -34,7 +34,7 @@ export function GuestTripViewer({
   eyebrow,
   ctaHref = "/register",
   ctaLabel,
-  secondaryHref = "/draft",
+  secondaryHref = null,
   secondaryLabel,
 }: Props) {
   const t = useT();
@@ -74,9 +74,7 @@ export function GuestTripViewer({
           </Link>
           {secondaryHref ? (
             <Link href={secondaryHref} className="btn btn-soft btn-sm">
-              {secondaryLabel === undefined
-                ? t("Or start a quick draft")
-                : secondaryLabel || t("Learn more")}
+              {secondaryLabel || t("Learn more")}
             </Link>
           ) : null}
         </div>

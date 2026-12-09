@@ -1,8 +1,7 @@
 # Wanderly — Trip Planner
 
-Full-stack collaborative trip planner: **Next.js** frontend + **Spring Boot** backend, plus two
-mobile clients against the same API — an **Expo / React Native** app (runs in Expo Go) and a native
-**Android** app (Kotlin + Jetpack Compose).
+Full-stack collaborative trip planner: **Next.js** frontend + **Spring Boot** backend, plus an
+offline-first **Expo / React Native** mobile app (runs in Expo Go) against the same API.
 
 ## Features
 
@@ -168,18 +167,15 @@ If `GOOGLE_CLIENT_ID` is empty, email/password still works and the Google button
 backend/   Spring Boot 3 + JPA + Security + WebSocket
 frontend/  Next.js App Router + Tailwind + Leaflet
 mobile/    Expo SDK 54 + React Native   (see mobile/README.md)
-android/   Kotlin + Jetpack Compose     (see android/README.md)
 ```
 
 ## Mobile
 
-Both mobile clients consume the same REST API and auth with the same Bearer JWT. Each covers trips,
-the day-by-day itinerary and the budget/settlement view.
+The Expo app consumes the same REST API and auth with the same Bearer JWT. It covers trips, the
+day-by-day itinerary, the budget/settlement view, members, packing and notes.
 
-The **Expo app is the maintained one** and is offline-first: it works fully with no account, storing
-everything on the device, and a "Log in to sync" action uploads that data and merges it with
-whatever the account already has. The Kotlin app in `android/` is online-only and has not been
-updated since.
+It is offline-first: it works fully with no account, storing everything on the device, and a
+"Log in to sync" action uploads that data and merges it with whatever the account already has.
 
 ### Expo (recommended for testing)
 
@@ -210,15 +206,3 @@ Two additions, both inert for the web app:
 `V4` is additive (nullable columns plus unique indexes), needs no backfill and no downtime.
 Note that once it has run, an older build of the backend will fail Flyway validation against that
 database, since the schema is ahead of the migrations that build knows about.
-
-### Native Android
-
-```bash
-cd android
-JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home ./gradlew assembleDebug
-```
-
-Point it at a backend with `apiBaseUrl` in `android/local.properties` (gitignored); the debug default
-is `http://10.0.2.2:8080/`, which is how an emulator reaches a server running on this machine. Setup,
-Google Sign-In registration and the current feature gaps are documented in
-**[android/README.md](android/README.md)**.

@@ -27,14 +27,7 @@ frontend/.env
 frontend/.env.*
 !frontend/.env.example
 
-# Android
-android/.gradle/
-android/build/
-android/app/build/
-android/captures/
-android/.cxx/
-# Machine-specific SDK path and API base URL override.
-android/local.properties
+# Mobile build outputs and signing keys
 *.apk
 *.aab
 *.keystore

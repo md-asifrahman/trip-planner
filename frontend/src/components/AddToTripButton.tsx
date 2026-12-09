@@ -4,7 +4,6 @@ import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { emptyDraft, loadGuestDraft, saveGuestDraft } from "@/lib/guest-draft";
 import { useLanguage, useT } from "@/lib/i18n";
 import { districtName, ITINERARY_CATEGORY, pick, type Place } from "@/lib/places";
 import type { TripDetail, TripSummary } from "@/lib/types";
@@ -21,37 +20,19 @@ export function AddToTripButton({ place }: { place: Place }) {
   const { lang } = useLanguage();
   const { user, token, hydrated } = useAuth();
   const [open, setOpen] = useState(false);
-  const [guestAdded, setGuestAdded] = useState(false);
 
   const name = pick(place.name, lang);
   const district = districtName(place.district, lang);
-
-  function addToDraft() {
-    const draft = loadGuestDraft() ?? emptyDraft("BDT");
-    if (!draft.places.some((p) => p.name === name)) {
-      draft.places.push({ id: crypto.randomUUID(), name, note: district });
-    }
-    if (!draft.destination.trim()) draft.destination = district;
-    saveGuestDraft(draft);
-    setGuestAdded(true);
-  }
 
   if (!hydrated) {
     return <div className="h-11 w-40 animate-pulse rounded-xl bg-[var(--line)]" aria-hidden="true" />;
   }
 
   if (!user || !token) {
-    return guestAdded ? (
-      <p className="text-sm">
-        {t("Added to your draft.")}{" "}
-        <Link href="/draft" className="font-semibold text-[var(--brand-deep)]">
-          {t("Open draft")}
-        </Link>
-      </p>
-    ) : (
-      <button type="button" className="btn btn-primary" onClick={addToDraft}>
-        {t("Add to my draft")}
-      </button>
+    return (
+      <Link href="/login" className="btn btn-primary">
+        {t("Log in to add to a trip")}
+      </Link>
     );
   }
 

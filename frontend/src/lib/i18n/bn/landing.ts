@@ -37,8 +37,8 @@ export const landing: Record<string, string> = {
   "Built for friends and family planning a real trip — maps, money, and packing without the spreadsheet spiral.":
     "বন্ধু আর পরিবারের সাথে সত্যিকারের ট্রিপ প্ল্যান করার জন্য তৈরি — ম্যাপ, টাকাপয়সা আর প্যাকিং, স্প্রেডশিটের জট ছাড়াই।",
   "Look around free": "বিনামূল্যে ঘুরে দেখুন",
-  "Open the sample trip or bill splitter — no signup required.":
-    "নমুনা ট্রিপ বা বিল ভাগের টুল খুলুন — সাইন আপ লাগবে না।",
+  "Open the sample trip or browse places — no signup required.":
+    "নমুনা ট্রিপ খুলুন বা ঘোরার জায়গাগুলো দেখুন — সাইন আপ লাগবে না।",
   "Invite your crew": "আপনার দলকে আমন্ত্রণ জানান",
   "Create an account when you want a shared trip with live updates.":
     "লাইভ আপডেটসহ শেয়ার করা ট্রিপ চাইলে একটি অ্যাকাউন্ট খুলুন।",
@@ -46,34 +46,14 @@ export const landing: Record<string, string> = {
   "One plan for maps, money, and packing — fewer group-chat threads.":
     "ম্যাপ, টাকাপয়সা আর প্যাকিংয়ের জন্য একটাই প্ল্যান — গ্রুপ চ্যাটে কম মেসেজ।",
 
-  // Landing: explore paths
-  "What do you want to do right now?": "এখন আপনি কী করতে চান?",
-  "Pick a starting point. You can try these without creating an account.":
-    "যেকোনো একটি দিয়ে শুরু করুন। অ্যাকাউন্ট না খুলেই এগুলো চালিয়ে দেখতে পারবেন।",
-  "No account needed": "অ্যাকাউন্ট লাগবে না",
-  "Explore a sample trip": "একটি নমুনা ট্রিপ ঘুরে দেখুন",
-  "Open the Cox's Bazar Getaway — map, days, budget, and packing in under a minute.":
-    "কক্সবাজার ভ্রমণ খুলুন — ম্যাপ, দিনের পরিকল্পনা, বাজেট আর প্যাকিং, এক মিনিটেরও কম সময়ে।",
-  "Open demo": "ডেমো খুলুন",
-  "Quick tool": "দ্রুত টুল",
-  "Split a bill fairly": "ন্যায্যভাবে বিল ভাগ করুন",
-  "Add who paid what. See who owes whom — separate from trips.":
-    "কে কত দিয়েছে যোগ করুন। দেখুন কে কাকে কত দেবে — ট্রিপ থেকে আলাদাভাবে।",
-  "Try expense split": "খরচ ভাগ করে দেখুন",
-  Scratchpad: "খসড়া খাতা",
-  "Sketch a trip idea": "ট্রিপের একটা আইডিয়া সাজান",
-  "Destination, dates, and places on this device until you sign up.":
-    "সাইন আপ না করা পর্যন্ত গন্তব্য, তারিখ আর জায়গাগুলো এই ডিভাইসেই থাকবে।",
-  "Start a draft": "খসড়া শুরু করুন",
-
   // Landing: closing sections
   "Ready to keep a trip of your own?": "নিজের একটি ট্রিপ সাজাতে প্রস্তুত?",
-  "Accounts are free. Drafts and splits can move into your account when you sign up.":
-    "অ্যাকাউন্ট সম্পূর্ণ ফ্রি। সাইন আপ করলে আপনার খসড়া আর খরচ ভাগের হিসাব অ্যাকাউন্টে চলে আসবে।",
+  "Accounts are free. Plan with friends, split costs, and keep everyone in sync.":
+    "অ্যাকাউন্ট সম্পূর্ণ ফ্রি। বন্ধুদের সাথে প্ল্যান করুন, খরচ ভাগ করুন, সবাইকে আপডেট রাখুন।",
+  "Jump into your trips or find your next destination.":
+    "আপনার ট্রিপগুলোতে যান অথবা পরের গন্তব্য খুঁজে নিন।",
   "Create free account": "ফ্রি অ্যাকাউন্ট খুলুন",
   "Keep exploring the demo": "ডেমো আরও ঘুরে দেখুন",
-  "Jump into your trips or open the expense splitter.":
-    "আপনার ট্রিপগুলোতে যান অথবা খরচ ভাগের টুল খুলুন।",
   "My trips": "আমার ট্রিপ",
 
   // Demo page
@@ -81,7 +61,6 @@ export const landing: Record<string, string> = {
   "Sample trip · no account needed": "নমুনা ট্রিপ · অ্যাকাউন্ট লাগবে না",
   "Demo trip — explore freely": "ডেমো ট্রিপ — ইচ্ছেমতো ঘুরে দেখুন",
   "Create a free account to plan yours": "নিজের ট্রিপ প্ল্যান করতে ফ্রি অ্যাকাউন্ট খুলুন",
-  "Or start a quick draft": "অথবা একটি দ্রুত খসড়া শুরু করুন",
 
   // Guest trip viewer
   "Loading map…": "ম্যাপ লোড হচ্ছে…",

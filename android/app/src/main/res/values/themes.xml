@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- Compose supplies the real theme; this only needs to be a Material 3 base for the window. -->
-    <style name="Theme.Wanderly" parent="android:Theme.Material.Light.NoActionBar" />
-</resources>

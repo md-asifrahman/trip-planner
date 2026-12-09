@@ -1,4 +1,4 @@
-// Bangla strings for the trips dashboard, the guest draft page, and their helpers in src/lib.
+// Bangla strings for the trips dashboard and its helpers in src/lib.
 export const dashboard: Record<string, string> = {
   // Trip countdown
   "Dates TBD": "তারিখ এখনো ঠিক হয়নি",
@@ -85,36 +85,12 @@ export const dashboard: Record<string, string> = {
   Done: "সম্পন্ন",
   "Save member": "সদস্য সেভ করুন",
 
-  // Guest draft page
+  // Shared form words
   Back: "ফিরে যান",
-  "Saved locally": "এই ডিভাইসে সেভ হয়েছে",
-  "Guest draft — stays on this device": "অতিথি খসড়া — শুধু এই ডিভাইসে থাকবে",
-  "Sketch a trip without signing up. When you create an account, you can move it into your trips.":
-    "সাইন আপ ছাড়াই একটি ট্রিপের খসড়া করুন। অ্যাকাউন্ট খুললে এটি আপনার ট্রিপসমূহে নিয়ে যেতে পারবেন।",
-  "Quick trip draft": "দ্রুত ট্রিপ খসড়া",
-  "Trip title": "ট্রিপের নাম",
-  "Sylhet tea garden trip": "সিলেটের চা বাগান ভ্রমণ",
-  "Sreemangal, Sylhet": "শ্রীমঙ্গল, সিলেট",
   "Start date": "শুরুর তারিখ",
   "End date": "শেষের তারিখ",
-  "Rough budget": "আনুমানিক বাজেট",
-  "Places to visit": "ঘুরে দেখার জায়গা",
-  "Add place": "জায়গা যোগ করুন",
-  "No places yet — add a café, museum, or viewpoint.": "এখনো কোনো জায়গা নেই — একটি ক্যাফে, জাদুঘর বা ভিউপয়েন্ট যোগ করুন।",
-  "Place name": "জায়গার নাম",
-  "Note (optional)": "নোট (ঐচ্ছিক)",
   Notes: "নোট",
-  "Flights, vibes, must-sees…": "ফ্লাইট, মুড, যা অবশ্যই দেখতে হবে…",
   "Saving…": "সেভ হচ্ছে…",
-  "Save on this device": "এই ডিভাইসে সেভ করুন",
-  "Saving to account…": "অ্যাকাউন্টে সেভ হচ্ছে…",
-  "Save to my account": "আমার অ্যাকাউন্টে সেভ করুন",
-  "Sign up to keep this trip": "ট্রিপটি রাখতে সাইন আপ করুন",
-  "Clear draft": "খসড়া মুছুন",
-  "Prefer a guided example?": "গাইড করা উদাহরণ দেখতে চান?",
-  "Open the demo trip": "ডেমো ট্রিপটি খুলুন",
-  "Could not save draft": "খসড়া সেভ করা যায়নি",
-  "No draft to save": "সেভ করার মতো কোনো খসড়া নেই",
 
   // Client-side API errors (src/lib/api.ts); shown wherever the UI renders t(error)
   "The server took too long to respond. Please try again.": "সার্ভার সাড়া দিতে অনেক দেরি করছে। আবার চেষ্টা করুন।",

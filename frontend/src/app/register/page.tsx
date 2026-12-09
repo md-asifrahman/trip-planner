@@ -7,7 +7,6 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { checkPassword, isPasswordStrong, passwordScore } from "@/lib/password";
 import { GoogleSignInButton } from "@/components/GoogleSignInButton";
-import { continueAfterAuth } from "@/lib/post-auth-path";
 import { useT } from "@/lib/i18n";
 
 export default function RegisterPage() {
@@ -31,7 +30,7 @@ export default function RegisterPage() {
       setLoading(true);
       try {
         await loginWithGoogle(idToken);
-        router.push(await continueAfterAuth());
+        router.push("/dashboard");
       } catch (err) {
         setError(err instanceof Error ? err.message : t("Google sign-in failed"));
       } finally {
@@ -55,7 +54,7 @@ export default function RegisterPage() {
     setLoading(true);
     try {
       await register(name, email, password);
-      router.push(await continueAfterAuth());
+      router.push("/dashboard");
     } catch (err) {
       setError(err instanceof Error ? err.message : t("Registration failed"));
     } finally {

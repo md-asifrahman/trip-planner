@@ -8,7 +8,6 @@ import com.tripplanner.model.TripMember;
 import com.tripplanner.model.User;
 import com.tripplanner.repository.AppSettingRepository;
 import com.tripplanner.repository.ExpenseRepository;
-import com.tripplanner.repository.ExpenseSplitRepository;
 import com.tripplanner.repository.PasswordResetTokenRepository;
 import com.tripplanner.repository.TripMemberRepository;
 import com.tripplanner.repository.TripRepository;
@@ -41,7 +40,6 @@ public class AdminService {
     private final TripMemberRepository tripMemberRepository;
     private final TripRepository tripRepository;
     private final ExpenseRepository expenseRepository;
-    private final ExpenseSplitRepository expenseSplitRepository;
     private final PasswordResetTokenRepository passwordResetTokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final PasswordPolicy passwordPolicy;
@@ -54,7 +52,6 @@ public class AdminService {
             TripMemberRepository tripMemberRepository,
             TripRepository tripRepository,
             ExpenseRepository expenseRepository,
-            ExpenseSplitRepository expenseSplitRepository,
             PasswordResetTokenRepository passwordResetTokenRepository,
             PasswordEncoder passwordEncoder,
             PasswordPolicy passwordPolicy,
@@ -66,7 +63,6 @@ public class AdminService {
         this.tripMemberRepository = tripMemberRepository;
         this.tripRepository = tripRepository;
         this.expenseRepository = expenseRepository;
-        this.expenseSplitRepository = expenseSplitRepository;
         this.passwordResetTokenRepository = passwordResetTokenRepository;
         this.passwordEncoder = passwordEncoder;
         this.passwordPolicy = passwordPolicy;
@@ -222,7 +218,7 @@ public class AdminService {
 
         // Rows that reference the user directly. Removed explicitly rather than relying on database
         // cascades, so deletion does not depend on every environment's foreign keys being alike.
-        expenseSplitRepository.deleteAllByUserId(userId);
+        // (Saved splits from the retired split tool stay in expense_splits; V5 cascades them.)
         passwordResetTokenRepository.deleteAllByUserId(userId);
 
         userRepository.delete(userRepository.findById(userId)

@@ -5,7 +5,7 @@ alwaysApply: true
 
 # Product spec (required)
 
-`docs/spec/` is the record of what the product does, per client (API / Web / Expo / Android).
+`docs/spec/` is the record of what the product does, per client (API / Web / Expo).
 Format and rules are in `docs/spec/README.md`.
 
 - Read the relevant spec file before changing a feature; the spec is the intended behaviour.

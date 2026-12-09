@@ -49,9 +49,7 @@ export const explore: Record<string, string> = {
 
   // Add to trip
   "Add to trip": "ট্রিপে যোগ করুন",
-  "Add to my draft": "আমার খসড়ায় যোগ করুন",
-  "Added to your draft.": "আপনার খসড়ায় যোগ হয়েছে।",
-  "Open draft": "খসড়া খুলুন",
+  "Log in to add to a trip": "ট্রিপে যোগ করতে লগ ইন করুন",
   Bangladesh: "বাংলাদেশ",
   "Added to {trip}.": "{trip}-এ যোগ হয়েছে।",
   "Open trip": "ট্রিপ খুলুন",

@@ -30,30 +30,6 @@ const FEATURES = [
   },
 ] as const;
 
-const PATHS = [
-  {
-    href: "/demo",
-    kicker: "No account needed",
-    title: "Explore a sample trip",
-    body: "Open the Cox's Bazar Getaway — map, days, budget, and packing in under a minute.",
-    cta: "Open demo",
-  },
-  {
-    href: "/split/new",
-    kicker: "Quick tool",
-    title: "Split a bill fairly",
-    body: "Add who paid what. See who owes whom — separate from trips.",
-    cta: "Try expense split",
-  },
-  {
-    href: "/draft",
-    kicker: "Scratchpad",
-    title: "Sketch a trip idea",
-    body: "Destination, dates, and places on this device until you sign up.",
-    cta: "Start a draft",
-  },
-] as const;
-
 /** Explorer places shown on the landing page, in display order. */
 const POPULAR_PLACE_IDS = ["coxs-bazar-beach", "sajek", "saint-martins-island", "nilgiri"];
 const POPULAR_PLACES = POPULAR_PLACE_IDS.map((id) => getPlace(id)).filter((p): p is Place => Boolean(p));
@@ -62,7 +38,7 @@ const STEPS = [
   {
     n: "1",
     title: "Look around free",
-    body: "Open the sample trip or bill splitter — no signup required.",
+    body: "Open the sample trip or browse places — no signup required.",
   },
   {
     n: "2",
@@ -196,8 +172,8 @@ export default function HomePage() {
                     <Link href="/dashboard" className="btn btn-primary btn-lg lp-btn-primary">
                       {t("Open my trips")}
                     </Link>
-                    <Link href="/split" className="btn btn-lg lp-btn-secondary">
-                      {t("Expense splits")}
+                    <Link href="/explore" className="btn btn-lg lp-btn-secondary">
+                      {t("Where to go")}
                     </Link>
                   </>
                 ) : (
@@ -316,34 +292,11 @@ export default function HomePage() {
               </div>
             </section>
 
-            <section className="landing-section landing-section--paths" id="explore">
-              <div className="landing-section__inner">
-                <p className="landing-section__kicker">{t("Explore")}</p>
-                <h2 className="landing-section__title">{t("What do you want to do right now?")}</h2>
-                <p className="landing-section__lede">
-                  {t("Pick a starting point. You can try these without creating an account.")}
-                </p>
-                <div className="landing-paths">
-                  {PATHS.map((path) => (
-                    <Link key={path.href} href={path.href} className="landing-path">
-                      <span className="landing-path__kicker">{t(path.kicker)}</span>
-                      <span className="landing-path__title">{t(path.title)}</span>
-                      <span className="landing-path__body">{t(path.body)}</span>
-                      <span className="landing-path__cta">
-                        {t(path.cta)}
-                        <span aria-hidden="true"> →</span>
-                      </span>
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            </section>
-
             <section className="landing-section landing-section--close">
               <div className="landing-section__inner landing-close">
                 <h2 className="landing-section__title">{t("Ready to keep a trip of your own?")}</h2>
                 <p className="landing-section__lede">
-                  {t("Accounts are free. Drafts and splits can move into your account when you sign up.")}
+                  {t("Accounts are free. Plan with friends, split costs, and keep everyone in sync.")}
                 </p>
                 <div className="landing-cta landing-cta--light">
                   <Link href="/register" className="btn btn-primary btn-lg">
@@ -363,14 +316,14 @@ export default function HomePage() {
             <div className="landing-section__inner landing-close">
               <h2 className="landing-section__title">{t("Welcome back")}</h2>
               <p className="landing-section__lede">
-                {t("Jump into your trips or open the expense splitter.")}
+                {t("Jump into your trips or find your next destination.")}
               </p>
               <div className="landing-cta landing-cta--light">
                 <Link href="/dashboard" className="btn btn-primary btn-lg">
                   {t("My trips")}
                 </Link>
-                <Link href="/split" className="btn btn-soft btn-lg">
-                  {t("Expense splits")}
+                <Link href="/explore" className="btn btn-soft btn-lg">
+                  {t("Where to go")}
                 </Link>
               </div>
             </div>

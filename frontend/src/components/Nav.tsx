@@ -104,7 +104,6 @@ export function Nav({ variant = "app" }: { variant?: "app" | "marketing" }) {
         { href: "/explore", label: "Where to go" },
         { href: "/my-map", label: "My map" },
         { href: "/dashboard", label: "Trips" },
-        { href: "/split", label: "Split" },
         ...(user.superAdmin ? [{ href: "/admin", label: "Control Panel" }] : []),
       ]
     : marketing
@@ -115,8 +114,6 @@ export function Nav({ variant = "app" }: { variant?: "app" | "marketing" }) {
       : [
           { href: "/explore", label: "Where to go" },
           { href: "/demo", label: "Demo" },
-          { href: "/split", label: "Split" },
-          { href: "/draft", label: "Draft" },
         ];
 
   async function onLogout() {

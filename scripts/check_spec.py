@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 SPEC_DIR = "docs/spec"
-CLIENTS = ("API", "Web", "Expo", "Android")
+CLIENTS = ("API", "Web", "Expo")
 ID_RE = re.compile(r"^[A-Z][A-Z0-9]*-\d{2,3}$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 STATUS = {"✅": "done", "⚠️": "deviates", "⚠": "deviates", "❌": "missing", "—": "n/a", "-": "n/a"}

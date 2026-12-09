@@ -2,11 +2,8 @@ package com.tripplanner.security;
 
 import com.tripplanner.dto.AuthDtos.UpdateProfileRequest;
 import com.tripplanner.exception.GlobalExceptionHandler;
-import com.tripplanner.model.ExpenseSplit;
 import com.tripplanner.model.User;
-import com.tripplanner.repository.ExpenseSplitRepository;
 import com.tripplanner.repository.UserRepository;
-import com.tripplanner.service.AdminService;
 import com.tripplanner.service.AuthService;
 import jakarta.servlet.FilterChain;
 import org.junit.jupiter.api.DisplayName;
@@ -32,9 +29,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class AccountIntegrityTest {
 
     @Autowired private AuthService authService;
-    @Autowired private AdminService adminService;
     @Autowired private UserRepository userRepository;
-    @Autowired private ExpenseSplitRepository expenseSplitRepository;
     @Autowired private RequestSizeLimitFilter sizeLimitFilter;
     @Autowired private GlobalExceptionHandler exceptionHandler;
 
@@ -83,22 +78,6 @@ class AccountIntegrityTest {
         assertThat(renamed.getName()).isEqualTo("Renamed");
         assertThat(renamed.getPassword()).isEqualTo("new-hash");
         assertThat(renamed.getSessionsValidFrom()).isEqualTo(revokedAt);
-    }
-
-    @Test
-    @DisplayName("an admin can delete a user who has saved expense splits (ADM-09)")
-    void deletingAUserWithSavedSplits() {
-        User admin = persistUser("admin", true);
-        User target = persistUser("splitter", false);
-        ExpenseSplit split = new ExpenseSplit();
-        split.setUser(target);
-        split.setTitle("Dinner");
-        expenseSplitRepository.saveAndFlush(split);
-
-        adminService.deleteUser(admin, target.getId());
-
-        assertThat(userRepository.findById(target.getId())).isEmpty();
-        assertThat(expenseSplitRepository.findById(split.getId())).isEmpty();
     }
 
     @Test

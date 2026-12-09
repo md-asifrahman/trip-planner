@@ -1,13 +1,13 @@
 # Wanderly (Trip Planner)
 
 Monorepo: `backend/` Spring Boot API, `frontend/` Next.js web app, `mobile/` Expo app (the
-maintained mobile client, offline-first), `android/` Kotlin app (online-only, not maintained).
+mobile client, offline-first).
 Setup and commands are in README.md; mobile-specific rules are in mobile/CLAUDE.md.
 
 ## Product spec: required for every behaviour change
 
 `docs/spec/` records every user-visible behaviour and business rule, with a status per client
-(API / Web / Expo / Android). Format and rules: docs/spec/README.md.
+(API / Web / Expo). Format and rules: docs/spec/README.md.
 
 - **Before** changing a feature, read its spec file. Treat the spec as the intended behaviour; if the
   code disagrees, the code is the bug unless the user says otherwise.

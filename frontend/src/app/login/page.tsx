@@ -6,7 +6,6 @@ import { FormEvent, useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { GoogleSignInButton } from "@/components/GoogleSignInButton";
-import { continueAfterAuth } from "@/lib/post-auth-path";
 import { useT } from "@/lib/i18n";
 
 export default function LoginPage() {
@@ -25,7 +24,7 @@ export default function LoginPage() {
       setLoading(true);
       try {
         await loginWithGoogle(idToken);
-        router.push(await continueAfterAuth());
+        router.push("/dashboard");
       } catch (err) {
         // Common case after security hardening: a password account already exists for this
         // Google email, and auto-linking is refused. Surface the server message as written.
@@ -43,7 +42,7 @@ export default function LoginPage() {
     setLoading(true);
     try {
       await login(email, password);
-      router.push(await continueAfterAuth());
+      router.push("/dashboard");
     } catch (err) {
       setError(err instanceof Error ? err.message : t("Login failed"));
     } finally {
