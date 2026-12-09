@@ -173,6 +173,8 @@ public class TripService {
     private static final int MAX_IMPORT_DAYS = 400;
     private static final int MAX_IMPORT_ACTIVITIES = 2000;
     private static final int MAX_IMPORT_EXPENSES = 2000;
+    /** Same wording as a database conflict (GlobalExceptionHandler), so the two are indistinguishable. */
+    private static final String CLIENT_ID_CONFLICT = "That change conflicts with existing data";
 
     /**
      * Imports a trip that the mobile app built while signed out.
@@ -310,13 +312,20 @@ public class TripService {
     /**
      * Looks up a row by the client id that created it, or null when there is no key to match on.
      *
-     * <p>Callers have already checked that the user may edit the parent trip, and a client id is a
-     * device-generated UUID, so a match is the caller's own earlier attempt rather than a way to
-     * reach somebody else's data.
+     * <p>Client ids are unique across the whole database, not per trip, so a match can belong to a
+     * trip the caller has no access to. Only a match on the same trip is the caller's own earlier
+     * attempt; any other match is refused with the generic conflict error, so the response never
+     * reveals what the other row holds (MEM-15, SYNC-09). A new row cannot reuse the id either,
+     * because of the unique index.
      */
-    private static <T> T findExistingByClientId(String clientId, Function<String, Optional<T>> lookup) {
+    private static <T> T findExistingByClientId(
+            String clientId, String tripId, Function<String, Optional<T>> lookup, Function<T, String> tripIdOf) {
         if (!hasText(clientId)) return null;
-        return lookup.apply(clientId.trim()).orElse(null);
+        T found = lookup.apply(clientId.trim()).orElse(null);
+        if (found != null && !tripId.equals(tripIdOf.apply(found))) {
+            throw ApiException.conflict(CLIENT_ID_CONFLICT);
+        }
+        return found;
     }
 
     /**
@@ -563,7 +572,8 @@ public class TripService {
         Trip trip = access.requireTrip(tripId);
 
         // A replayed create from the mobile client resolves to the row it already produced.
-        Day existing = findExistingByClientId(req.clientId(), dayRepository::findByClientId);
+        Day existing = findExistingByClientId(
+                req.clientId(), tripId, dayRepository::findByClientId, d -> d.getTrip().getId());
         if (existing != null) return toDay(existing);
 
         int next = nextPosition(dayRepository.findByTripIdOrderByPositionAsc(tripId), Day::getPosition);
@@ -626,7 +636,8 @@ public class TripService {
         access.requireEdit(tripId, user);
         Day day = getDayForTrip(tripId, dayId);
 
-        Activity existing = findExistingByClientId(req.clientId(), activityRepository::findByClientId);
+        Activity existing = findExistingByClientId(
+                req.clientId(), tripId, activityRepository::findByClientId, a -> a.getDay().getTrip().getId());
         if (existing != null) return toActivity(existing);
 
         if (!hasText(req.title())) {
@@ -732,7 +743,8 @@ public class TripService {
             }
         }
 
-        Expense duplicate = findExistingByClientId(req.clientId(), expenseRepository::findByClientId);
+        Expense duplicate = findExistingByClientId(
+                req.clientId(), tripId, expenseRepository::findByClientId, e -> e.getTrip().getId());
         if (duplicate != null) return toExpense(duplicate, trip);
 
         Expense expense = new Expense();

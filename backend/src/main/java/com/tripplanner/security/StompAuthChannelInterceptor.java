@@ -18,11 +18,15 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 
 /**
- * Authenticates STOMP CONNECT with the same access token as the REST API and authorises each
- * SUBSCRIBE against trip membership.
+ * Authenticates STOMP CONNECT with the same access token as the REST API, authorises each
+ * SUBSCRIBE against trip membership, and refuses every SEND.
  *
  * <p>Without this the broker endpoint was reachable anonymously, so anyone who learned a trip id
  * could observe that the trip was being modified.
+ *
+ * <p>Only the server publishes live updates. Clients never send messages, and a SEND to
+ * /topic/trips/{id} would otherwise go straight to the broker and make every open page of that
+ * trip reload (RT-04), so all client SEND frames are rejected.
  */
 @Component
 public class StompAuthChannelInterceptor implements ChannelInterceptor {
@@ -62,6 +66,10 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
 
         if (StompCommand.SUBSCRIBE.equals(accessor.getCommand())) {
             authorizeSubscription(accessor);
+        }
+
+        if (StompCommand.SEND.equals(accessor.getCommand())) {
+            throw new IllegalArgumentException("Clients cannot publish realtime updates");
         }
 
         return message;

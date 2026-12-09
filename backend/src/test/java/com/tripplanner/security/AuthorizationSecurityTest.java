@@ -156,6 +156,80 @@ class AuthorizationSecurityTest extends SecurityTestSupport {
                 .andExpect(jsonPath("$[0].lng").value(91.8687));
     }
 
+    @Test
+    @DisplayName("a client id from another trip is refused, never resolved to that trip's row (MEM-15, SYNC-09)")
+    void clientIdsAreScopedToTheTrip() throws Exception {
+        User owner = persistUser(uniqueEmail("cidowner"), STRONG_PASSWORD, false, false);
+        User outsider = persistUser(uniqueEmail("cidoutsider"), STRONG_PASSWORD, false, false);
+        String dayCid = java.util.UUID.randomUUID().toString();
+        String activityCid = java.util.UUID.randomUUID().toString();
+        String expenseCid = java.util.UUID.randomUUID().toString();
+
+        String ownerTrip = createTrip(owner, "Private");
+        String ownerDay = idOf(mvc.perform(postJson("/api/trips/" + ownerTrip + "/days",
+                        Map.of("clientId", dayCid, "title", "Secret day"))
+                        .header("Authorization", bearer(owner)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        String ownerActivity = idOf(mvc.perform(postJson("/api/trips/" + ownerTrip + "/days/" + ownerDay + "/activities",
+                        Map.of("clientId", activityCid, "title", "Secret stop", "notes", "door code 4821"))
+                        .header("Authorization", bearer(owner)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        String ownerExpense = idOf(mvc.perform(postJson("/api/trips/" + ownerTrip + "/expenses",
+                        Map.of("clientId", expenseCid, "title", "Secret hotel", "amount", 120))
+                        .header("Authorization", bearer(owner)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+
+        // The outsider replays those client ids against a trip of their own.
+        String outsiderTrip = createTrip(outsider, "Mine");
+        String outsiderDay = idOf(mvc.perform(postJson("/api/trips/" + outsiderTrip + "/days", Map.of())
+                        .header("Authorization", bearer(outsider)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+
+        String[] replies = {
+                mvc.perform(postJson("/api/trips/" + outsiderTrip + "/days", Map.of("clientId", dayCid))
+                                .header("Authorization", bearer(outsider)))
+                        .andExpect(status().isConflict()).andReturn().getResponse().getContentAsString(),
+                mvc.perform(postJson("/api/trips/" + outsiderTrip + "/days/" + outsiderDay + "/activities",
+                                Map.of("clientId", activityCid, "title", "Probe"))
+                                .header("Authorization", bearer(outsider)))
+                        .andExpect(status().isConflict()).andReturn().getResponse().getContentAsString(),
+                mvc.perform(postJson("/api/trips/" + outsiderTrip + "/expenses",
+                                Map.of("clientId", expenseCid, "title", "Probe", "amount", 1))
+                                .header("Authorization", bearer(outsider)))
+                        .andExpect(status().isConflict()).andReturn().getResponse().getContentAsString(),
+        };
+        for (String reply : replies) {
+            assertThat(reply).doesNotContain("Secret", "4821", ownerDay, ownerActivity, ownerExpense);
+        }
+
+        // A retry on the owner's own trip still resolves to the row created the first time (SYNC-07).
+        mvc.perform(postJson("/api/trips/" + ownerTrip + "/days", Map.of("clientId", dayCid))
+                        .header("Authorization", bearer(owner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(ownerDay));
+        mvc.perform(postJson("/api/trips/" + ownerTrip + "/days/" + ownerDay + "/activities",
+                        Map.of("clientId", activityCid, "title", "Secret stop"))
+                        .header("Authorization", bearer(owner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(ownerActivity));
+        mvc.perform(postJson("/api/trips/" + ownerTrip + "/expenses",
+                        Map.of("clientId", expenseCid, "title", "Secret hotel", "amount", 120))
+                        .header("Authorization", bearer(owner)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(ownerExpense));
+    }
+
+    private String createTrip(User user, String title) throws Exception {
+        return idOf(mvc.perform(postJson("/api/trips", Map.of(
+                        "title", title, "destination", "Dhaka", "baseCurrency", "BDT"))
+                        .header("Authorization", bearer(user)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+    }
+
+    private String idOf(String body) throws Exception {
+        return json.readTree(body).get("id").asText();
+    }
+
     /** Creates a trip with one day holding one located stop, and returns the trip id. */
     private String createTripWithStop(User user, String destination, double lat, double lng) throws Exception {
         String trip = mvc.perform(postJson("/api/trips", Map.of(
